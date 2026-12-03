@@ -4,7 +4,7 @@
 
 Time-synced, bilingual lyrics for **live** music on YouTube and Bilibili: full concerts, festival sets, medleys and covers. Encore listens to what is actually sung and lines the studio lyrics up with it, so lyrics stay on time when the band slows down, skips a verse, or runs three songs together.
 
-<a href="docs/demo.mp4"><img src="docs/demo.png" alt="Encore on YouTube: one line each of a Korean, Japanese, English and Chinese live song with its translation, Japanese with furigana, then the popup's setlist as the next song takes over" width="100%"></a>
+https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 
 <sub>Demo: Korean, Japanese (with furigana), English and Chinese live videos, each with its translation (the Chinese one translated into English), then the popup's setlist as Encore moves to the next song on its own. Video credits at the end.</sub>
 
