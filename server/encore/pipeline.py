@@ -290,7 +290,8 @@ def run(job: Job):
         except Exception:
             extra = []
     for c in identify.candidates(info, extra):
-        _fetch_song(c, pool, tried)
+        if not (c.get("fallback") and pool):
+            _fetch_song(c, pool, tried)
     if job.auto and not is_music(info, pool):  # kept-on lyrics landed on a talk, vlog, tutorial...: leave it alone
         job.update(songs=[], cues=[], skipped="not_music", title=info.get("title"), source="skip")
         return _finish(job, vid)

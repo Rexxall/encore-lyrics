@@ -99,9 +99,10 @@ def candidates(info, extra_stamps=()) -> list[dict]:
     for tr in tracks:
         if tr:
             out.append({"artist": artist, "track": tr, "t0": None, "t1": None, "from_title": len(tracks) == 1})
-    # uploaders also write "Song - Artist": try the swap too; a wrong pair simply finds no lyrics
+    # uploaders also write "Song - Artist": the swap is a fallback, tried only when the title order found nothing
+    # (a title-only search can turn up a junk record for the wrong pair and give the song the wrong names)
     if t_artist and len(tracks) == 1 and tracks[0] and not swapped:
-        out.append({"artist": tracks[0], "track": t_artist, "t0": None, "t1": None})
+        out.append({"artist": tracks[0], "track": t_artist, "t0": None, "t1": None, "fallback": True})
     seen, uniq = set(), []
     for c in out:
         k = (c["track"].lower(), c["t0"])
