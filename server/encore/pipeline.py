@@ -5,7 +5,7 @@ import time
 
 from . import asr, cleanup, fingerprint, furigana, identify, llm, lrclib, media, netease, qqmusic
 from .align import build_cues, coarse_region, fine_align, word_stream
-from .config import SOURCES, vdir
+from .config import SOURCES, TARGET_LANG, vdir
 from .text import lang_of
 
 VERSION = 10
@@ -76,7 +76,7 @@ def _translations(song):
         return (d["tr"], d["from"]) if "from" in d else (d, "模型翻译" if d else "")
     uniq_lines = list(dict.fromkeys(t for _, t in song["lines"]))
     human = song.get("tr") or {}
-    if lang_of([t for _, t in song["lines"]]) == "zh":
+    if lang_of([t for _, t in song["lines"]]) == TARGET_LANG.split("-")[0].lower():  # already in the target language
         tr, src = {}, ""
     elif sum(t in human for t in uniq_lines) >= 0.8 * len(uniq_lines):  # a lyrics site has a human translation
         tr, src = human, "网易云人工翻译" if str(song["id"]).startswith("ne") else "QQ 音乐人工翻译"

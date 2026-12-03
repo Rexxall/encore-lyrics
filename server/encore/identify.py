@@ -1,6 +1,10 @@
 """Song candidates from title, chapters, description and YouTube's own music fields."""
 import re
 
+from rapidfuzz import fuzz
+
+from .text import norm
+
 _NOISE = re.compile(
     r"[\(\[【（「]?\s*(official|live|lyric|lyrics|mv|music video|video|audio|hd|4k|remaster(ed)?|full|"
     r"concert|performance|ライブ|歌詞|字幕|现场|現場|演唱会|官方)[^\)\]】）」]*[\)\]】）」]?", re.I)
@@ -55,6 +59,11 @@ def candidates(info, extra_stamps=()) -> list[dict]:
     out = []
     ch_artist = channel_artist(info)
     t_artist, tracks = _split_title(info.get("title", ""))
+    # "Song - Artist" on the artist's own channel: the half that names the channel is the artist
+    swapped = bool(ch_artist and t_artist and len(tracks) == 1 and tracks[0]
+                   and fuzz.ratio(norm(ch_artist), norm(tracks[0])) >= 90 > fuzz.ratio(norm(ch_artist), norm(t_artist)))
+    if swapped:
+        t_artist, tracks = tracks[0], [t_artist]
     artist = t_artist or info.get("artist") or ch_artist
     if info.get("track"):
         out.append({"artist": info.get("artist") or artist, "track": info["track"], "t0": None, "t1": None})
@@ -91,7 +100,7 @@ def candidates(info, extra_stamps=()) -> list[dict]:
         if tr:
             out.append({"artist": artist, "track": tr, "t0": None, "t1": None, "from_title": len(tracks) == 1})
     # uploaders also write "Song - Artist": try the swap too; a wrong pair simply finds no lyrics
-    if t_artist and len(tracks) == 1 and tracks[0]:
+    if t_artist and len(tracks) == 1 and tracks[0] and not swapped:
         out.append({"artist": tracks[0], "track": t_artist, "t0": None, "t1": None})
     seen, uniq = set(), []
     for c in out:

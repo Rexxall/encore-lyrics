@@ -4,9 +4,9 @@
 
 在 YouTube 和 B 站上给**现场版**显示自动对时的双语歌词：整场演唱会、音乐节、串烧、翻唱都行。Encore 听实际唱了什么，再把录音室歌词逐句对上去，所以乐队唱慢了、跳了一段、几首连着唱，歌词也不会跑偏。
 
-<a href="docs/demo.mp4"><img src="docs/demo.png" alt="整场演唱会播放时，Encore 自动切到下一首歌，每句歌词连同翻译按演唱时间出现" width="100%"></a>
+<a href="docs/demo.mp4"><img src="docs/demo.png" alt="YouTube 上的 Encore：韩语、日语、英语、中文现场各一句，配翻译，日语带假名；最后是弹窗里的曲目表，下一首自动接上" width="100%"></a>
 
-<sub>演示：一场 58 分钟的音乐节演出。Encore 认出 11 首歌，自动切歌，逐句对时。这里隐去了视频画面，只显示 Encore 的歌词层。</sub>
+<sub>演示：韩语、日语（带假名）、英语、中文四段现场，各配翻译（中文那段译成英文）；最后是弹窗里的曲目表，Encore 自动切到下一首。视频出处见文末。</sub>
 
 ## 能做什么
 
@@ -102,3 +102,12 @@ YouTube / B 站页面 ── 扩展（只管画） ── service worker ── 
 ## 许可证
 
 [MIT](LICENSE)。歌词版权归权利人所有；Encore 除了你本机的缓存，不保存也不分发歌词。
+
+## 演示视频出处
+
+演示用了下面几个视频的片段，均由频道方以 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.zh-hans) 发布。改动：每段剪成几秒，叠加了 Encore 的歌词层。
+
+- [SEVENTEEN — 동갑내기 (96ers) + Water + Rain + 청춘찬가 (Cheers to youth) @ Tecate Pa’l Norte 2025](https://www.youtube.com/watch?v=vU1nGlp5XWw), SEVENTEEN
+- [WHITE JAM — あいのデータ (Official Live Video)](https://www.youtube.com/watch?v=UbCSMcH6IGI), WHITE JAM Official
+- [Teddy Swims — Funeral (NZ Live Acoustic Session)](https://www.youtube.com/watch?v=5v_Z0IfSt8Q), Warner Music New Zealand
+- [G.E.M. 鄧紫棋 — 我只在乎你 (Queen of Hearts World Tour, live)](https://www.youtube.com/watch?v=FZSVQRLVFy0), GEM鄧紫棋

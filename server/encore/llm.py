@@ -86,6 +86,9 @@ def _json(text: str):
         return None
 
 
+LANG_NAMES = {"zh-Hans": "简体中文", "zh-Hant": "繁體中文", "en": "English", "ja": "日本語", "ko": "한국어"}
+
+
 def translate(lines: list[str], artist: str, track: str) -> list[str] | None:
     """One call per song so the translation keeps the song's context.
     -> one line per input line, or None when there is no backend or the call failed (nothing gets cached)."""
@@ -95,8 +98,8 @@ def translate(lines: list[str], artist: str, track: str) -> list[str] | None:
         return None
     numbered = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(lines))
     prompt = (
-        f"把歌曲《{track}》（{artist}）的歌词逐行译成{'简体中文' if TARGET_LANG == 'zh-Hans' else TARGET_LANG}。"
-        "要像中文歌词：短、自然、有韵味，不逐字硬译；拟声词（oh, la, ah-ah）保留原样或省略为原样；"
+        f"把歌曲《{track}》（{artist}）的歌词逐行译成{LANG_NAMES.get(TARGET_LANG, TARGET_LANG)}。"
+        "译文要像用这种语言写的歌词：短、自然、有韵味，不逐字硬译；拟声词（oh, la, ah-ah）保留原样或省略为原样；"
         "专有名词保留。行数必须和原文一致，一行对一行。\n"
         f"只输出一个 JSON 字符串数组，长度 {len(lines)}，不要任何其他文字。\n\n{numbered}"
     )

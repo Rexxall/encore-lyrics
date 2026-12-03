@@ -4,9 +4,9 @@
 
 Time-synced, bilingual lyrics for **live** music on YouTube and Bilibili: full concerts, festival sets, medleys and covers. Encore listens to what is actually sung and lines the studio lyrics up with it, so lyrics stay on time when the band slows down, skips a verse, or runs three songs together.
 
-<a href="docs/demo.mp4"><img src="docs/demo.png" alt="A full concert playing with Encore: the song name changes on its own and each lyric line appears with its translation as it is sung" width="100%"></a>
+<a href="docs/demo.mp4"><img src="docs/demo.png" alt="Encore on YouTube: one line each of a Korean, Japanese, English and Chinese live song with its translation, Japanese with furigana, then the popup's setlist as the next song takes over" width="100%"></a>
 
-<sub>Demo: a 58-minute festival set. Encore found 11 songs, switched between them on its own and timed every line. The video picture is hidden here; only Encore's overlay is shown.</sub>
+<sub>Demo: Korean, Japanese (with furigana), English and Chinese live videos, each with its translation (the Chinese one translated into English), then the popup's setlist as Encore moves to the next song on its own. Video credits at the end.</sub>
 
 ## What it does
 
@@ -104,3 +104,12 @@ All settings live in `~/.config/encore-lyrics/config.env`; see [`config.example.
 ## License
 
 [MIT](LICENSE). Lyrics belong to their rights holders; Encore does not store or distribute them beyond your local cache.
+
+## Demo videos
+
+The demo uses short excerpts of these videos, published by their channels under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changes: cut to a few seconds each and shown with Encore's lyrics overlay.
+
+- [SEVENTEEN — 동갑내기 (96ers) + Water + Rain + 청춘찬가 (Cheers to youth) @ Tecate Pa’l Norte 2025](https://www.youtube.com/watch?v=vU1nGlp5XWw), SEVENTEEN
+- [WHITE JAM — あいのデータ (Official Live Video)](https://www.youtube.com/watch?v=UbCSMcH6IGI), WHITE JAM Official
+- [Teddy Swims — Funeral (NZ Live Acoustic Session)](https://www.youtube.com/watch?v=5v_Z0IfSt8Q), Warner Music New Zealand
+- [G.E.M. 鄧紫棋 — 我只在乎你 (Queen of Hearts World Tour, live)](https://www.youtube.com/watch?v=FZSVQRLVFy0), GEM鄧紫棋

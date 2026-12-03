@@ -4,9 +4,9 @@
 
 YouTube と bilibili の**ライブ映像**に、タイミングの合った対訳歌詞を表示する Chrome 拡張です。フルライブ、フェス、メドレー、カバーに対応します。実際に歌われた内容を聞き取り、スタジオ版の歌詞を一行ずつ合わせるので、テンポが落ちても、一番を飛ばしても、三曲続けて演奏しても歌詞がずれません。
 
-<a href="docs/demo.mp4"><img src="docs/demo.png" alt="フルライブの再生中、Encore が次の曲へ自動で切り替わり、歌詞が訳と一緒に歌われたタイミングで表示される" width="100%"></a>
+<a href="docs/demo.mp4"><img src="docs/demo.png" alt="YouTube 上の Encore：韓国語・日本語・英語・中国語のライブを一行ずつ訳付きで表示し、日本語にはふりがな。最後にポップアップのセットリストと次の曲への自動切り替え" width="100%"></a>
 
-<sub>デモ：58 分のフェスのステージ。Encore が 11 曲を見つけ、曲を自動で切り替え、一行ずつタイミングを合わせています。映像は隠し、Encore の歌詞表示だけを見せています。</sub>
+<sub>デモ：韓国語、日本語（ふりがな付き）、英語、中国語のライブ映像に、それぞれ訳を付けて表示（中国語は英訳）。最後はポップアップのセットリストと、次の曲への自動切り替えです。映像の出典は末尾にあります。</sub>
 
 ## できること
 
@@ -104,3 +104,12 @@ YouTube / bilibili ── 拡張機能（描画のみ） ── service worker �
 ## ライセンス
 
 [MIT](LICENSE)。歌詞の権利は各権利者に帰属します。Encore はローカルのキャッシュ以外に歌詞を保存・配布しません。
+
+## デモ映像の出典
+
+デモには以下の動画の一部を使っています。いずれもチャンネルが [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.ja) で公開しているものです。変更点：各数秒に切り出し、Encore の歌詞表示を重ねています。
+
+- [SEVENTEEN — 동갑내기 (96ers) + Water + Rain + 청춘찬가 (Cheers to youth) @ Tecate Pa’l Norte 2025](https://www.youtube.com/watch?v=vU1nGlp5XWw), SEVENTEEN
+- [WHITE JAM — あいのデータ (Official Live Video)](https://www.youtube.com/watch?v=UbCSMcH6IGI), WHITE JAM Official
+- [Teddy Swims — Funeral (NZ Live Acoustic Session)](https://www.youtube.com/watch?v=5v_Z0IfSt8Q), Warner Music New Zealand
+- [G.E.M. 鄧紫棋 — 我只在乎你 (Queen of Hearts World Tour, live)](https://www.youtube.com/watch?v=FZSVQRLVFy0), GEM鄧紫棋
