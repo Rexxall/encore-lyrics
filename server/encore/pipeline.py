@@ -249,6 +249,10 @@ def _studio_match(info, pool, dur):
             d = float(alt.get("duration") or 0)
             if d and abs(d - dur) <= 2.0 and (best is None or abs(d - dur) < best[0]):
                 best = (abs(d - dur), s, alt)
+    if not best and "lrclib" in SOURCES:  # only a few records are kept per song: ask for one of this length
+        for s in pool[:2]:
+            if (alt := lrclib.by_duration(s["artist"], s["track"], dur)):
+                return s, alt
     return best and (best[1], best[2])
 
 
@@ -298,7 +302,7 @@ def run(job: Job):
     langs = {lang_of([t for _, t in s["lines"]]) for s in pool}
     wl = WHISPER_LANG.get(langs.pop()) if len(langs) == 1 else None
     job.update(stage="查 YouTube 字幕", progress=0.04, title=info.get("title"), duration=dur)
-    caps = media.captions(vid)
+    caps = media.captions(vid, wl or info.get("language"))
     if (m := _studio_match(info, pool, dur)):  # official MV / audio: the lyric file's timing already fits
         _studio_publish(job, *m, caps)
         return _finish(job, vid)

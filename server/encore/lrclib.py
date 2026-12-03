@@ -101,6 +101,21 @@ def find(artist: str | None, track: str, alts=4):
     return out
 
 
+def by_duration(artist: str, track: str, duration: float):
+    """The record of (artist, track) whose length is within 2 s of `duration` (LRCLIB's own matching), or None.
+    Official MVs often run a little longer or shorter than the album cut and have a record of their own."""
+    try:
+        c = _get("/api/get", {"artist_name": artist, "track_name": track, "duration": round(duration)})
+    except Exception:
+        return None
+    if not c or not c.get("syncedLyrics") or abs(float(c.get("duration") or 0) - duration) > 2:
+        return None
+    lines = parse_synced(c["syncedLyrics"])
+    if len(lines) < 4:
+        return None
+    return {"id": c["id"], "artist": c["artistName"], "track": c["trackName"], "duration": c["duration"], "lines": lines}
+
+
 def artist_catalog(artist: str, limit=20):
     """A few of the artist's tracks, used as extra candidates for concerts."""
     res = _get("/api/search", {"q": artist}) or []

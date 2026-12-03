@@ -91,12 +91,14 @@ def _json3_segments(f):
     return segs
 
 
-def captions(video_id: str):
+def captions(video_id: str, lang: str | None = None):
     """YouTube's own transcript, as ASR-like segments: subtitles the uploader added (often the lyrics) first,
     else the auto-generated original-language track. None when there is neither (common for live music).
-    An uploaded Chinese track, if any, is kept separately as a human translation (see zh_subtitles)."""
+    lang: the language the song is sung in, so an official MV with a dozen subtitle tracks gives the lyrics,
+    not a translation of them. An uploaded Chinese track, if any, is kept separately as a human translation."""
     d = vdir(video_id)
-    done = d / "captions.json"
+    lang = (lang or "").split("-")[0].lower()
+    done = d / f"captions.{lang or 'any'}.json"
     if done.exists():
         return json.loads(done.read_text())
     if video_id.startswith("BV"):
@@ -111,6 +113,7 @@ def captions(video_id: str):
         (d / "zh_subtitles.json").write_text(json.dumps(
             [{"t": x["t"], "e": x["e"], "text": x["text"]} for x in _json3_segments(subs[zh[0]])], ensure_ascii=False))
     primary = [k for k in subs if k not in zh] or zh
+    primary.sort(key=lambda k: k.split("-")[0].lower() != lang)  # the song's own language first
     segs = _json3_segments(subs[primary[0]]) if primary else []
     # 2) otherwise the automatic transcript in the original language
     if not segs:

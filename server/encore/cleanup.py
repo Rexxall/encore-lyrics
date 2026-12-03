@@ -13,7 +13,7 @@ from .config import CACHE
 
 STALE_DAYS = 60
 CAP_MB = 300
-_WORK = ("asr_*.json", "asr2_*.json", "captions.json", "cap*.json3", "info.json")
+_WORK = ("asr_*.json", "asr2_*.json", "captions*.json", "cap*.json3", "info.json")
 
 
 def touch(video_dir):
