@@ -84,6 +84,24 @@
     "没读到视频": "No videos found",
     "允许读取网易云": "Allow NetEase",
     "网易云歌词源已开启，需要允许扩展访问 music.163.com": "NetEase is enabled on the server; the extension needs access to music.163.com",
+    "服务": "Service",
+    "关闭": "Off",
+    "OpenAI 兼容": "OpenAI-compatible",
+    "Ollama（本机）": "Ollama (local)",
+    "获取 Gemini key ↗": "Get a Gemini key ↗",
+    "地址": "Base URL",
+    "模型": "Model",
+    "没检测到 Ollama，去下载 ↗": "Ollama not found: download ↗",
+    "翻译成": "Translate into",
+    "保存": "Save",
+    "已保存 {0}": "Saved {0}",
+    "粘贴 API key，只存在本机": "Key stays on this Mac",
+    "没有就留空": "Leave empty if none",
+    "先填 API key": "Enter an API key first",
+    "填上地址和模型": "Fill in the base URL and model",
+    "先安装 Ollama 并下载一个模型": "Install Ollama and pull a model first",
+    "没保存上：{0}": "Not saved: {0}",
+    "已保存，之后对时的视频生效": "Saved. Applies to videos aligned from now on",
     // on the page
     "画中画：视频和歌词一起悬浮 (Alt+P)": "Picture-in-picture: video and lyrics float together (Alt+P)",
     "画中画 (Alt+P)": "Picture-in-picture (Alt+P)",
@@ -153,8 +171,8 @@
       const k = n.nodeValue.trim();
       if (k && EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]);
     }
-    for (const el of root.querySelectorAll("[aria-label],[title]"))
-      for (const at of ["aria-label", "title"]) { const v = el.getAttribute(at); if (v && EN[v]) el.setAttribute(at, EN[v]); }
+    for (const el of root.querySelectorAll("[aria-label],[title],[placeholder]"))
+      for (const at of ["aria-label", "title", "placeholder"]) { const v = el.getAttribute(at); if (v && EN[v]) el.setAttribute(at, EN[v]); }
   };
   globalThis.T = T;
 })();

@@ -45,7 +45,12 @@ The first video you open downloads the Whisper model (about 1.6 GB) once.
 
 ## Translation (optional)
 
-Without a model, Encore shows the original lyrics only and identifies songs from the title, chapters and description. For translations, and for finding songs in a concert that has no setlist, edit `~/.config/encore-lyrics/config.env` and run `./install.sh --restart`. Pick one:
+Without a model, Encore shows the original lyrics only and identifies songs from the title, chapters and description. A model adds translations and finds songs in concerts that have no setlist.
+
+- **Local [Ollama](https://ollama.com):** if Ollama is running with a chat model pulled (for example `ollama pull qwen2.5:7b`), Encore uses it on its own. Nothing leaves your Mac and there is nothing to set up.
+- **In the popup:** open **Translate** at the bottom of the toolbar popup, pick Gemini, an OpenAI-compatible API or a local Ollama model, paste a key if needed, choose the language to translate into and press **Save**. It applies right away, to videos aligned from then on.
+
+The popup writes `~/.config/encore-lyrics/config.env`. You can also edit that file and run `./install.sh --restart`:
 
 | Backend | Settings |
 |---|---|
@@ -54,7 +59,7 @@ Without a model, Encore shows the original lyrics only and identifies songs from
 | Local [Ollama](https://ollama.com) (nothing leaves your Mac) | `ENCORE_OPENAI_BASE_URL=http://127.0.0.1:11434/v1`, `ENCORE_OPENAI_MODEL=qwen2.5:7b` |
 | Off | `ENCORE_LLM=off` |
 
-`ENCORE_TARGET` sets the translation language (default `zh-Hans`). The config file lives outside the repository and is created with permissions `600`.
+`ENCORE_TARGET` sets the translation language (default `zh-Hans`). The config file lives outside the repository with permissions `600`; keys are stored only there, and the popup only ever sees their last four characters.
 
 ## Lyrics sources
 

@@ -13,8 +13,8 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import cleanup, media, netease, pipeline, schedule
-from .config import CACHE, HOST, LLM_BACKEND, PORT, SOURCES
+from . import cleanup, config, media, netease, pipeline, schedule
+from .config import CACHE, HOST, PORT, SOURCES
 
 VID = re.compile(r"^(?:[A-Za-z0-9_-]{11}|BV[0-9A-Za-z]{10}(?:_p\d{1,3})?)$")  # YouTube id, or Bilibili BV + part
 jobs: dict[str, pipeline.Job] = {}
@@ -239,12 +239,33 @@ def batch_status():
             "items": rows}
 
 
+def llm_label():
+    """Short name of what translates, for the popup's row: "Gemini", "Ollama · qwen2.5:7b", "gpt-4o-mini"."""
+    b = config.LLM_BACKEND
+    if b == "openai":
+        local = config.OPENAI_BASE_URL.startswith(config.OLLAMA_URL)
+        return ("Ollama · " if local else "") + (config.OPENAI_MODEL or "OpenAI")
+    return {"gemini": "Gemini", "agy": "agy"}.get(b, "")
+
+
+def settings():
+    """What the popup shows. Keys never leave the server: only whether one is set and its last four characters."""
+    tail = lambda k: k and "…" + k[-4:]
+    return {"choice": config.LLM_CHOICE, "backend": config.LLM_BACKEND, "target": config.TARGET_LANG,
+            "gemini_key": tail(config.GEMINI_API_KEY), "gemini_model": config.GEMINI_MODEL,
+            "openai_base": "" if config.OLLAMA_AUTO else config.OPENAI_BASE_URL,
+            "openai_key": tail(config.OPENAI_API_KEY), "openai_model": "" if config.OLLAMA_AUTO else config.OPENAI_MODEL,
+            "ollama": config.ollama_models(), "ollama_auto": config.OLLAMA_AUTO and config.OPENAI_MODEL}
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "encore/0.1"
 
     def _ok_origin(self):
         o = self.headers.get("Origin")
-        return o is None or o.startswith("chrome-extension://")
+        # the Host check keeps out pages that rebind their own domain name to 127.0.0.1
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        return (o is None or o.startswith("chrome-extension://")) and host in ("127.0.0.1", "localhost", "")
 
     def _send(self, code, body):
         data = json.dumps(body, ensure_ascii=False).encode()
@@ -262,11 +283,21 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/v1/health":
             with lock:
                 cur = current[0]
-                return self._send(200, {"ok": True, "translation": LLM_BACKEND, "sources": sorted(SOURCES),
+                return self._send(200, {"ok": True, "translation": config.LLM_BACKEND, "model": llm_label(), "sources": sorted(SOURCES),
                                         "queue": len(urgent), "background": len(batch),
                                         "background_active": schedule.allowed()[0],
                                         "running": cur and {"id": cur.video_id, "prefetch": cur.prefetch,
                                                             "soon": getattr(cur, "soon", False)}})
+        if u.path == "/v1/settings":  # translation settings, read and written by the popup
+            if method == "POST":
+                try:
+                    body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                    config.save({k: v for k, v in body.items() if k in config.EDITABLE and isinstance(v, str)})
+                except Exception as e:
+                    return self._send(400, {"error": str(e)[:200]})
+            else:
+                config.load_llm()  # notices an Ollama started since the last look
+            return self._send(200, settings())
         if u.path == "/v1/netease/pending":  # orders for the extension to fetch from music.163.com
             return self._send(200, {"orders": netease.pending()})
         nm = re.match(r"^/v1/netease/([0-9a-f]{16})$", u.path)
@@ -369,7 +400,7 @@ def main():
     if (n := add_batch([])):
         print(f"resuming {n} prefetch jobs", flush=True)
     srv = ThreadingHTTPServer((HOST, PORT), H)
-    print(f"encore listening on http://{HOST}:{PORT}  translation={LLM_BACKEND}  sources={','.join(sorted(SOURCES))}",
+    print(f"encore listening on http://{HOST}:{PORT}  translation={config.LLM_BACKEND}  sources={','.join(sorted(SOURCES))}",
           flush=True)
     srv.serve_forever()
 

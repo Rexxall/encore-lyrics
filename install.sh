@@ -58,7 +58,7 @@ mkdir -p $CONF_DIR
 if [[ ! -f $CONF ]]; then
   cp $ROOT/config.example.env $CONF
   chmod 600 $CONF
-  say "created $CONF  (translation is off until you add a key there)"
+  say "created $CONF  (set up translation in the extension popup, or just run Ollama)"
 fi
 
 # 5. Start at login, restart if it crashes. Only listens on 127.0.0.1.

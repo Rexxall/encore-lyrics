@@ -4,25 +4,39 @@ Everything is read from environment variables. For convenience the server also r
 ~/.config/encore-lyrics/config.env (KEY=VALUE lines, created by install.sh); real environment
 variables win over the file. API keys belong in that file, never in the repository.
 """
+import json
 import os
+import re
+import urllib.request
 from pathlib import Path
 
 CONFIG_FILE = Path(os.environ.get("ENCORE_CONFIG", Path.home() / ".config/encore-lyrics/config.env"))
+
+
+_FROM_FILE: set[str] = set()  # keys the file put into os.environ, so a reload can replace them
 
 
 def _load_config_file():
     try:
         text = CONFIG_FILE.read_text()
     except OSError:
-        return
+        text = ""
+    seen = {}
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         k, v = line.split("=", 1)
         k, v = k.strip(), v.strip().strip('"').strip("'")
-        if k and v and k not in os.environ:
+        if k and v:
+            seen[k] = v
+    for k in _FROM_FILE - seen.keys():  # removed from the file since the last read
+        os.environ.pop(k, None)
+    for k, v in seen.items():
+        if k not in os.environ or k in _FROM_FILE:
             os.environ[k] = v
+            _FROM_FILE.add(k)
+    _FROM_FILE.intersection_update(seen.keys())
 
 
 _load_config_file()
@@ -31,28 +45,82 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("ENCORE_PORT", "8796"))
 CACHE = Path(os.environ.get("ENCORE_CACHE", Path.home() / "Library/Caches/encore-lyrics"))
 WHISPER_MODEL = os.environ.get("ENCORE_WHISPER", "mlx-community/whisper-large-v3-turbo")
-TARGET_LANG = os.environ.get("ENCORE_TARGET", "zh-Hans")
 CHUNK_SEC = 240          # transcribe in 4-minute pieces so long concerts show lyrics early
 USER_AGENT = "encore-lyrics/0.2 (local lyrics aligner)"
 
 # ---- translation / song identification backend ----
 # ENCORE_LLM = auto | gemini | openai | agy | off
-#   auto  : gemini if GEMINI_API_KEY is set, else openai if ENCORE_OPENAI_BASE_URL is set, else off
+#   auto  : gemini if GEMINI_API_KEY is set, else openai if ENCORE_OPENAI_BASE_URL is set,
+#           else a local Ollama if one is running, else off
 #   gemini: Google Gemini API (GEMINI_API_KEY)
 #   openai: any OpenAI-compatible chat endpoint, including a local Ollama (http://127.0.0.1:11434/v1)
 #   agy   : the Antigravity CLI, if it is installed and logged in
 #   off   : no translation; songs are identified from the title, chapters and description only
-LLM_BACKEND = os.environ.get("ENCORE_LLM", "auto").strip().lower()
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("ENCORE_GEMINI_MODEL", "gemini-flash-latest")
-OPENAI_BASE_URL = os.environ.get("ENCORE_OPENAI_BASE_URL", "").rstrip("/")
-OPENAI_API_KEY = os.environ.get("ENCORE_OPENAI_API_KEY", "")
-OPENAI_MODEL = os.environ.get("ENCORE_OPENAI_MODEL", "")
-AGY_CMD = os.environ.get("ENCORE_AGY_CMD", "agy")
-AGY_MODEL = os.environ.get("ENCORE_AGY_MODEL", "")
+OLLAMA_URL = "http://127.0.0.1:11434"
 
-if LLM_BACKEND == "auto":
-    LLM_BACKEND = "gemini" if GEMINI_API_KEY else "openai" if OPENAI_BASE_URL else "off"
+
+def ollama_models() -> list[str]:
+    """Models of a local Ollama, [] when it is not running. Chat models only, most suitable first."""
+    try:
+        with urllib.request.urlopen(OLLAMA_URL + "/api/tags", timeout=0.6) as r:
+            names = [m["name"] for m in json.loads(r.read()).get("models", [])]
+    except Exception:
+        return []
+    names = [n for n in names if not re.search(r"embed|bge|nomic|minilm|rerank", n, re.I)]
+    return sorted(names, key=lambda n: (not re.search(r"qwen", n, re.I), n))
+
+
+def load_llm():
+    """(Re)read the translation settings: at start-up and after the popup saves new ones."""
+    global LLM_BACKEND, LLM_CHOICE, GEMINI_API_KEY, GEMINI_MODEL, OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL
+    global AGY_CMD, AGY_MODEL, TARGET_LANG, OLLAMA_AUTO
+    _load_config_file()
+    TARGET_LANG = os.environ.get("ENCORE_TARGET", "zh-Hans")
+    LLM_CHOICE = os.environ.get("ENCORE_LLM", "auto").strip().lower()
+    GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+    GEMINI_MODEL = os.environ.get("ENCORE_GEMINI_MODEL", "gemini-flash-latest")
+    OPENAI_BASE_URL = os.environ.get("ENCORE_OPENAI_BASE_URL", "").rstrip("/")
+    OPENAI_API_KEY = os.environ.get("ENCORE_OPENAI_API_KEY", "")
+    OPENAI_MODEL = os.environ.get("ENCORE_OPENAI_MODEL", "")
+    AGY_CMD = os.environ.get("ENCORE_AGY_CMD", "agy")
+    AGY_MODEL = os.environ.get("ENCORE_AGY_MODEL", "")
+    OLLAMA_AUTO = False
+    LLM_BACKEND = LLM_CHOICE
+    if LLM_BACKEND == "auto":
+        LLM_BACKEND = "gemini" if GEMINI_API_KEY else "openai" if OPENAI_BASE_URL else "off"
+        if LLM_BACKEND == "off" and (models := ollama_models()):
+            # nothing configured but Ollama is running here: use it, nothing leaves the Mac
+            LLM_BACKEND, OPENAI_BASE_URL, OPENAI_MODEL, OLLAMA_AUTO = "openai", OLLAMA_URL + "/v1", models[0], True
+
+
+load_llm()
+
+# keys the popup may change, written to the config file
+EDITABLE = ("ENCORE_LLM", "GEMINI_API_KEY", "ENCORE_GEMINI_MODEL", "ENCORE_OPENAI_BASE_URL", "ENCORE_OPENAI_API_KEY",
+            "ENCORE_OPENAI_MODEL", "ENCORE_TARGET")
+
+
+def save(changes: dict):
+    """Write KEY=VALUE changes into the config file (mode 600), keeping its comments, then reload."""
+    try:
+        lines = CONFIG_FILE.read_text().splitlines()
+    except OSError:
+        lines = []
+    for k, v in changes.items():
+        if k not in EDITABLE:
+            continue
+        v = re.sub(r"[\r\n]", "", str(v)).strip()
+        row = f"{k}={v}"
+        i = next((i for i, l in enumerate(lines) if re.match(rf"\s*#?\s*{k}=", l)), None)
+        if i is None:
+            lines.append(row)
+        else:
+            lines[i] = row
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG_FILE.write_text("\n".join(lines) + "\n")
+    CONFIG_FILE.chmod(0o600)
+    load_llm()
+
 
 # ---- lyrics sources ----
 # YouTube's own captions are always used, LRCLIB is the default lyrics database.

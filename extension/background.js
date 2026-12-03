@@ -30,6 +30,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     call("/v1/batch/mode", msg.mode ? "POST" : "GET", msg.mode ? { mode: msg.mode } : undefined).then(reply);
     return true;
   }
+  if (msg.type === "settings") {
+    call("/v1/settings", msg.set ? "POST" : "GET", msg.set).then(reply);
+    return true;
+  }
   if (msg.type === "health") {
     call("/v1/health").then(reply);
     return true;

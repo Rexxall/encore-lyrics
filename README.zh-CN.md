@@ -45,7 +45,12 @@ cd encore-lyrics
 
 ## 翻译（可选）
 
-不配模型时，只显示原文，认歌只靠标题、章节和简介。想要翻译，或者想在没有曲目表的演唱会里认歌，编辑 `~/.config/encore-lyrics/config.env`，再跑 `./install.sh --restart`。任选一种：
+不配模型时，只显示原文，认歌只靠标题、章节和简介。配了模型才有翻译，没有曲目表的演唱会也才能认歌。
+
+- **本机 [Ollama](https://ollama.com)：** Ollama 开着、下载过一个对话模型（比如 `ollama pull qwen2.5:7b`），Encore 会自动用它，什么都不出本机，也不用设置。
+- **在弹窗里设置：** 打开工具栏弹窗最下面的**翻译**，选 Gemini、OpenAI 兼容接口或本机 Ollama 模型，需要的话粘贴 key，选翻译成哪种语言，点**保存**。立即生效，之后对时的视频都用新设置。
+
+弹窗改的是 `~/.config/encore-lyrics/config.env`。也可以直接编辑这个文件，再跑 `./install.sh --restart`：
 
 | 后端 | 设置 |
 |---|---|
@@ -54,7 +59,7 @@ cd encore-lyrics
 | 本机 [Ollama](https://ollama.com)（什么都不出本机） | `ENCORE_OPENAI_BASE_URL=http://127.0.0.1:11434/v1`、`ENCORE_OPENAI_MODEL=qwen2.5:7b` |
 | 关闭 | `ENCORE_LLM=off` |
 
-`ENCORE_TARGET` 设翻译目标语言（默认 `zh-Hans`）。配置文件放在仓库外，权限是 `600`。
+`ENCORE_TARGET` 设翻译目标语言（默认 `zh-Hans`）。配置文件放在仓库外，权限是 `600`；key 只存在这个文件里，弹窗只看得到最后四位。
 
 ## 歌词来源
 

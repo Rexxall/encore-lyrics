@@ -93,6 +93,7 @@ async function paintServer() {
   health = ok ? r : null;
   paintTrTile();
   paintNetease();
+  paintTrRow();
 }
 
 const SRC = { studio: T("官方音轨对时"), youtube: T("视频自带字幕"), whisper: T("听歌对时") };
@@ -234,3 +235,70 @@ T.dom(document.body);
 paintPrefs(); paintServer(); paintTab();
 setInterval(paintTab, 1000);
 setInterval(paintServer, 3000);
+
+// translation settings: the row shows what translates; the panel writes the server's config file
+const TR = { off: "关闭", gemini: "Gemini", openai: "OpenAI 兼容", ollama: "Ollama（本机）", agy: "agy" };
+let trS = null;
+function paintTrRow() {
+  const m = health?.model;
+  $("#trval").textContent = !health ? "" : m || T(TR.off);
+}
+function uiBackend(s) {  // the server knows gemini/openai/agy/off; a local Ollama is shown as its own choice
+  if (s.ollama_auto || (s.backend === "openai" && /^http:\/\/(127\.0\.0\.1|localhost):11434/.test(s.openai_base))) return "ollama";
+  return s.choice === "auto" ? s.backend : s.choice;
+}
+function paintTrPanel() {
+  const b = $("#trb").value;
+  for (const el of document.querySelectorAll("#trp [data-for]")) el.hidden = el.dataset.for !== b;
+  if (b === "ollama") { $("#lpick").hidden = !trS.ollama.length; $("#lnone").hidden = !!trS.ollama.length; }
+  $("#trb").querySelector('[value="agy"]').hidden = trS.choice !== "agy";
+}
+async function openTr() {
+  const s = await chrome.runtime.sendMessage({ type: "settings" });
+  if (!s || s.state === "offline" || s.error) { $("#trmsg").textContent = T("本机服务没响应"); $("#trmsg").className = "bad"; return; }
+  trS = s;
+  $("#trb").value = uiBackend(s);
+  $("#gkey").value = ""; $("#gkey").placeholder = s.gemini_key ? T("已保存 {0}", s.gemini_key) : T("粘贴 API key，只存在本机");
+  $("#okey").value = ""; $("#okey").placeholder = s.openai_key ? T("已保存 {0}", s.openai_key) : T("没有就留空");
+  $("#obase").value = /:11434/.test(s.openai_base) ? "" : s.openai_base;
+  $("#omodel").value = /:11434/.test(s.openai_base) ? "" : s.openai_model;
+  const cur = s.ollama_auto || (/:11434/.test(s.openai_base) ? s.openai_model : "");
+  $("#lmodel").replaceChildren(...s.ollama.map((n) => new Option(n, n, false, n === cur)));
+  $("#trt").value = [...$("#trt").options].some((o) => o.value === s.target) ? s.target : "zh-Hans";
+  $("#trmsg").textContent = ""; $("#trmsg").className = "";
+  paintTrPanel();
+}
+$("#trrow").addEventListener("click", () => {
+  const open = $("#trp").hidden;
+  $("#trp").hidden = !open; $("#trrow").setAttribute("aria-expanded", String(open));
+  if (open) openTr();
+});
+$("#trb").addEventListener("change", paintTrPanel);
+$("#trsave").addEventListener("click", async () => {
+  const b = $("#trb").value, set = { ENCORE_TARGET: $("#trt").value };
+  if (b === "off") set.ENCORE_LLM = "off";
+  if (b === "agy") set.ENCORE_LLM = "agy";
+  if (b === "gemini") {
+    if (!$("#gkey").value.trim() && !trS.gemini_key) return say(T("先填 API key"), "bad");
+    set.ENCORE_LLM = "gemini";
+    if ($("#gkey").value.trim()) set.GEMINI_API_KEY = $("#gkey").value.trim();
+  }
+  if (b === "openai") {
+    if (!$("#obase").value.trim() || !$("#omodel").value.trim()) return say(T("填上地址和模型"), "bad");
+    Object.assign(set, { ENCORE_LLM: "openai", ENCORE_OPENAI_BASE_URL: $("#obase").value.trim(), ENCORE_OPENAI_MODEL: $("#omodel").value.trim() });
+    if ($("#okey").value.trim()) set.ENCORE_OPENAI_API_KEY = $("#okey").value.trim();
+  }
+  if (b === "ollama") {
+    if (!$("#lmodel").value) return say(T("先安装 Ollama 并下载一个模型"), "bad");
+    Object.assign(set, { ENCORE_LLM: "openai", ENCORE_OPENAI_BASE_URL: "http://127.0.0.1:11434/v1", ENCORE_OPENAI_MODEL: $("#lmodel").value });
+  }
+  $("#trsave").disabled = true;
+  const r = await chrome.runtime.sendMessage({ type: "settings", set });
+  $("#trsave").disabled = false;
+  if (!r || r.error || r.state === "offline") return say(T("没保存上：{0}", r?.error || T("本机服务没响应")), "bad");
+  trS = r;
+  say(T("已保存，之后对时的视频生效"), "ok");
+  $("#gkey").value = ""; $("#okey").value = "";
+  paintServer();
+});
+function say(t, cls) { $("#trmsg").textContent = t; $("#trmsg").className = cls; }
