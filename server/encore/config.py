@@ -7,6 +7,7 @@ variables win over the file. API keys belong in that file, never in the reposito
 import json
 import os
 import re
+import subprocess
 import urllib.request
 from pathlib import Path
 
@@ -44,7 +45,19 @@ _load_config_file()
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("ENCORE_PORT", "8796"))
 CACHE = Path(os.environ.get("ENCORE_CACHE", Path.home() / "Library/Caches/encore-lyrics"))
-WHISPER_MODEL = os.environ.get("ENCORE_WHISPER", "mlx-community/whisper-large-v3-turbo")
+
+
+def _ram_gb() -> float:
+    try:
+        return int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) / 2**30
+    except Exception:
+        return 16.0
+
+
+# an 8 GB Mac runs out of memory with the full model next to Chrome (video stutters, transcription stalls):
+# the 4-bit build of the same model is a quarter of the size
+WHISPER_MODEL = os.environ.get("ENCORE_WHISPER") or (
+    "mlx-community/whisper-large-v3-turbo-q4" if _ram_gb() <= 8.5 else "mlx-community/whisper-large-v3-turbo")
 CHUNK_SEC = 240          # transcribe in 4-minute pieces so long concerts show lyrics early
 USER_AGENT = "encore-lyrics/0.2 (local lyrics aligner)"
 

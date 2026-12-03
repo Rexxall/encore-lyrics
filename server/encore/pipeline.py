@@ -7,7 +7,7 @@ from . import asr, cleanup, fingerprint, furigana, identify, llm, lrclib, media,
 from .align import build_cues, coarse_region, fine_align, word_stream
 from . import config
 from .config import SOURCES, vdir
-from .text import lang_of
+from .text import _cc, _cc_trad, lang_of, norm
 
 VERSION = 10
 
@@ -134,9 +134,12 @@ def _place(pool, segments, W):
         for alt in s.get("alts", [s]):
             al = fine_align(W, alt["lines"], *region)
             hit = [a for a in al if a[1] is not None]
-            # lines explained, with a small nudge towards records that cover more of what was sung
-            key = (len(hit) - 0.15 * (len(al) - len(hit))
-                   + (2 if _same_artist(alt["artist"], s.get("want_artist")) else 0))  # covers share lyrics
+            # text explained, with a small nudge towards records that cover more of what was sung. Counted in
+            # characters, not lines: a record that splits every line into single words must not win by line count
+            # (it makes the lyrics flash one word at a time)
+            size = lambda a: len(norm(a[2])) / 10
+            key = (sum(size(a) for a in hit) - 0.15 * sum(size(a) for a in al if a[1] is None)
+                   + (4 if _same_artist(alt["artist"], s.get("want_artist")) else 0))  # covers share lyrics
             if best is None or key > best[0]:
                 best = (key, alt, al, hit)
         _, alt, al, hit = best
@@ -177,6 +180,8 @@ def _human_tr(cues, zh):
 def _publish(job, keep, segments, W, translate=True):
     songs, cues = [], []
     zh = media.zh_subtitles(job.video_id) if config.TARGET_LANG.startswith("zh") else []  # uploader's Chinese captions as translation
+    conv = _cc_trad if config.TARGET_LANG == "zh-Hant" else _cc  # in the script the user asked for, whatever the uploader used
+    zh = [{**x, "text": conv.convert(x["text"])} for x in zh]
     for n, p in enumerate(keep):
         s = p["song"]
         sc = build_cues(p["aligned"], segments, W, loud=getattr(job, "loud", None))

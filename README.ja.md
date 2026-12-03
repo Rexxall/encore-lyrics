@@ -103,7 +103,7 @@ YouTube / bilibili ── 拡張機能（描画のみ） ── service worker �
 | `ENCORE_LLM` | `auto` | `auto`、`gemini`、`openai`、`agy`（Antigravity CLI）、`off` |
 | `ENCORE_SOURCES` | `lrclib` | `qqmusic`、`netease` を追加可能 |
 | `ENCORE_TARGET` | `zh-Hans` | 訳す言語 |
-| `ENCORE_WHISPER` | `mlx-community/whisper-large-v3-turbo` | 文字起こしモデル |
+| `ENCORE_WHISPER` | `mlx-community/whisper-large-v3-turbo`（メモリ 8GB の Mac では 4 ビット量子化の `-q4` 版） | 文字起こしモデル |
 | `ENCORE_PORT` | `8796` | 変えた場合は `extension/background.js` の `BASE` も変更 |
 
 ## ライセンス

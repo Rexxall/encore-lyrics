@@ -103,7 +103,7 @@ All settings live in `~/.config/encore-lyrics/config.env`; see [`config.example.
 | `ENCORE_LLM` | `auto` | `auto`, `gemini`, `openai`, `agy` (Antigravity CLI), `off` |
 | `ENCORE_SOURCES` | `lrclib` | add `qqmusic`, `netease` |
 | `ENCORE_TARGET` | `zh-Hans` | translation language |
-| `ENCORE_WHISPER` | `mlx-community/whisper-large-v3-turbo` | transcription model |
+| `ENCORE_WHISPER` | `mlx-community/whisper-large-v3-turbo` (the 4-bit `-q4` build on Macs with 8 GB of memory) | transcription model |
 | `ENCORE_PORT` | `8796` | if changed, also change `BASE` in `extension/background.js` |
 
 ## License

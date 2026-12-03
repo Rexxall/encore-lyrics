@@ -101,7 +101,7 @@ YouTube / B 站页面 ── 扩展（只管画） ── service worker ── 
 | `ENCORE_LLM` | `auto` | `auto`、`gemini`、`openai`、`agy`（Antigravity CLI）、`off` |
 | `ENCORE_SOURCES` | `lrclib` | 可加 `qqmusic`、`netease` |
 | `ENCORE_TARGET` | `zh-Hans` | 翻译目标语言 |
-| `ENCORE_WHISPER` | `mlx-community/whisper-large-v3-turbo` | 听写模型 |
+| `ENCORE_WHISPER` | `mlx-community/whisper-large-v3-turbo`（8GB 内存的 Mac 用 4 位量化的 `-q4` 版） | 听写模型 |
 | `ENCORE_PORT` | `8796` | 改了要同步改 `extension/background.js` 里的 `BASE` |
 
 ## 许可证

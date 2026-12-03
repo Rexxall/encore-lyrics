@@ -3,6 +3,7 @@ import re
 import opencc
 
 _cc = opencc.OpenCC("t2s")
+_cc_trad = opencc.OpenCC("s2t")
 CJK = re.compile(r"[぀-ヿ一-鿿가-힯]")
 HAN = re.compile(r"[一-鿿]")
 KANA = re.compile(r"[぀-ヿ]")

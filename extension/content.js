@@ -564,8 +564,11 @@
     liftOverlay();
     const i = find(v.currentTime + S.nudge);
     if (i !== S.idx) { S.idx = i; render(i); }
-    // two subtitle layers on top of each other help nobody: while our line is on screen, YouTube's CC steps aside
-    player()?.classList.toggle("encore-lyric-showing", overlayVisible() && i >= 0);
+    // two subtitle layers on top of each other help nobody: for the whole of a song we have lyrics for, YouTube's CC
+    // steps aside. Only per line, the CC flashed back in every gap between lines (talk between songs still shows)
+    const t = v.currentTime + S.nudge;
+    const inSong = (S.data.songs || []).some((s) => t >= s.t0 - 3 && t <= s.t1 + 3);
+    player()?.classList.toggle("encore-lyric-showing", overlayVisible() && (i >= 0 || inSong));
   }
   function loop() {
     tick();
