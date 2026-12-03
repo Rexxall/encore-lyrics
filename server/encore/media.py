@@ -1,0 +1,167 @@
+"""yt-dlp: metadata and 16 kHz mono audio. No cookies are passed; public videos only."""
+import json
+import re
+import subprocess
+import time
+
+YTDLP = ["yt-dlp", "--js-runtimes", "node", "--no-playlist"]
+
+from .config import vdir
+
+
+def url_for(video_id: str) -> str:
+    if video_id.startswith("BV"):  # "BVxxxxxxxxxx" or "BVxxxxxxxxxx_p3" for part 3 of a multi-part video
+        bv, _, p = video_id.partition("_p")
+        return f"https://www.bilibili.com/video/{bv}" + (f"?p={p}" if p and p != "1" else "")
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
+def info(video_id: str) -> dict:
+    p = vdir(video_id) / "info.json"
+    if p.exists():
+        d = json.loads(p.read_text())
+        if "categories" in d:  # older caches lack the fields used to tell music from other videos
+            return d
+    for wait in (0, 10, 30):  # transient "page unavailable" / bot walls
+        time.sleep(wait)
+        out = subprocess.run([*YTDLP, "-J", "--skip-download", url_for(video_id)],
+                             capture_output=True, text=True, timeout=120)
+        if out.returncode == 0 or "Private video" in out.stderr or "removed" in out.stderr:
+            break
+    if out.returncode:
+        raise RuntimeError("yt-dlp 取不到视频信息：" + out.stderr.strip().splitlines()[-1][:200])
+    d = json.loads(out.stdout)
+    keep = {k: d.get(k) for k in ("id", "title", "channel", "uploader", "description", "duration",
+                                   "chapters", "track", "artist", "album", "language", "categories", "tags")}
+    p.write_text(json.dumps(keep, ensure_ascii=False))
+    return keep
+
+
+def audio(video_id: str) -> str:
+    d = vdir(video_id)
+    wav = d / "audio.wav"
+    if wav.exists():
+        return str(wav)
+    src = d / "src.%(ext)s"
+    for wait in (0, 20, 60):  # YouTube's "confirm you're not a bot" wall is usually short-lived
+        time.sleep(wait)
+        # Bilibili's CDN only serves ranged requests with a referer; force chunked downloads there
+        extra = ["--http-chunk-size", "5M", "--add-header", "Referer:https://www.bilibili.com/"] \
+            if video_id.startswith("BV") else []
+        out = subprocess.run([*YTDLP, *extra, "-f", "bestaudio/best", "-o", str(src), url_for(video_id)],
+                             capture_output=True, text=True, timeout=1800)
+        if out.returncode == 0 or "not a bot" not in out.stderr:
+            break
+    if out.returncode:
+        if "not a bot" in out.stderr:
+            raise RuntimeError("YouTube 暂时拦了下载，过几分钟再点“重新对时”")
+        raise RuntimeError("下载音频失败：" + out.stderr.strip().splitlines()[-1][:160])
+    srcf = next(p for p in d.iterdir() if p.name.startswith("src."))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(srcf), "-ac", "1", "-ar", "16000", str(wav)],
+                   check=True, timeout=1800)
+    srcf.unlink()
+    return str(wav)
+
+
+_ZH = re.compile(r"^zh(?:[-_](?:Hans|Hant|CN|TW|HK|SG))?(?:-.*)?$", re.I)
+
+
+def _json3_segments(f):
+    segs = []
+    for e in json.loads(f.read_text()).get("events", []):
+        t0 = e.get("tStartMs", 0) / 1000
+        words = []
+        for sg in e.get("segs") or []:
+            w = re.sub(r"[♪♫♬]", " ", sg.get("utf8", ""))
+            if not w.strip() or w.strip().startswith("["):
+                continue
+            words.append({"t": round(t0 + sg.get("tOffsetMs", 0) / 1000, 2), "w": w})
+        if not words:
+            continue
+        end = t0 + e.get("dDurationMs", 2000) / 1000
+        for i, w in enumerate(words):
+            w["e"] = words[i + 1]["t"] if i + 1 < len(words) else round(end, 2)
+        text = re.sub(r"\s+", " ", re.sub(r"\([^)]*\)|\[[^\]]*\]|（[^）]*）", " ", "".join(w["w"] for w in words))).strip()
+        if not text:  # only sound descriptions such as "(birds chirping)"
+            continue
+        if len(words) == 1:
+            words[0]["w"] = text
+        if text:
+            segs.append({"t": words[0]["t"], "e": round(end, 2), "text": text, "words": words})
+    return segs
+
+
+def captions(video_id: str):
+    """YouTube's own transcript, as ASR-like segments: subtitles the uploader added (often the lyrics) first,
+    else the auto-generated original-language track. None when there is neither (common for live music).
+    An uploaded Chinese track, if any, is kept separately as a human translation (see zh_subtitles)."""
+    d = vdir(video_id)
+    done = d / "captions.json"
+    if done.exists():
+        return json.loads(done.read_text())
+    if video_id.startswith("BV"):
+        return None
+    # 1) uploaded subtitles, every language ("all" without --write-auto-subs means uploaded only)
+    subprocess.run([*YTDLP, "--skip-download", "--write-subs", "--sub-langs", "all,-live_chat",
+                    "--sub-format", "json3", "-o", str(d / "sub"), url_for(video_id)],
+                   capture_output=True, text=True, timeout=120)
+    subs = {p.name.split(".")[-2]: p for p in d.glob("sub*.json3")}
+    zh = [k for k in subs if _ZH.match(k)]
+    if zh:
+        (d / "zh_subtitles.json").write_text(json.dumps(
+            [{"t": x["t"], "e": x["e"], "text": x["text"]} for x in _json3_segments(subs[zh[0]])], ensure_ascii=False))
+    primary = [k for k in subs if k not in zh] or zh
+    segs = _json3_segments(subs[primary[0]]) if primary else []
+    # 2) otherwise the automatic transcript in the original language
+    if not segs:
+        subprocess.run([*YTDLP, "--skip-download", "--write-auto-subs", "--sub-langs", ".*-orig",
+                        "--sub-format", "json3", "-o", str(d / "cap"), url_for(video_id)],
+                       capture_output=True, text=True, timeout=120)
+        f = next((p for p in d.glob("cap*.json3")), None)
+        segs = _json3_segments(f) if f else []
+    out = segs or None
+    done.write_text(json.dumps(out, ensure_ascii=False))
+    return out
+
+
+def zh_subtitles(video_id: str):
+    p = vdir(video_id) / "zh_subtitles.json"
+    return json.loads(p.read_text()) if p.exists() else []
+
+
+def drop_audio(video_id: str):
+    """Audio is only needed for transcription and the fingerprint; both are kept, the audio is not."""
+    d = vdir(video_id)
+    for p in list(d.glob("audio.wav")) + list(d.glob("src.*")):
+        p.unlink(missing_ok=True)
+
+
+_STAMP = re.compile(r"^\s*[\[(]?((?:\d+:)?\d{1,2}:\d{2})[\])]?\s*[-–—|.:)]?\s*(.{2,})$")
+
+
+def comment_setlist(video_id: str):
+    """Timestamped setlist from the comment section (fans often post one for full concerts):
+    the top comment with the most 'm:ss Song' lines, as [(seconds, name)], or []."""
+    d = vdir(video_id)
+    p = d / "comment_setlist.json"
+    if p.exists():
+        return json.loads(p.read_text())
+    out = subprocess.run([*YTDLP, "--skip-download", "--write-comments", "-J", "--extractor-args",
+                          "youtube:max_comments=80,all,0,0;comment_sort=top", url_for(video_id)],
+                         capture_output=True, text=True, timeout=180)
+    best = []
+    if out.returncode == 0:
+        for c in json.loads(out.stdout).get("comments") or []:
+            rows = []
+            for ln in c.get("text", "").splitlines():
+                m = _STAMP.match(ln)
+                if m:
+                    parts = [int(x) for x in m.group(1).split(":")]
+                    sec = parts[-1] + 60 * parts[-2] + (3600 * parts[0] if len(parts) == 3 else 0)
+                    rows.append((sec, m.group(2).strip()))
+            # a setlist: several stamped lines, in time order, mostly short names rather than sentences
+            if len(rows) >= 3 and all(a[0] < b[0] for a, b in zip(rows, rows[1:])) \
+                    and sum(len(r[1]) <= 60 for r in rows) >= 0.8 * len(rows) and len(rows) > len(best):
+                best = rows
+    p.write_text(json.dumps(best, ensure_ascii=False))
+    return best

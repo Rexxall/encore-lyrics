@@ -1,0 +1,236 @@
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const DEF = { mode: "overlay", pos: "low", kana: "on", size: 1, showTr: "on" };
+const CYCLE = {
+  mode: [["overlay", "▭", T("字幕")], ["side", "▯", T("侧栏")], ["fullscreen", "⛶", T("仅全屏")]],
+  pos: [["low", "↓", T("靠下")], ["high", "↑", T("抬高")]],
+};
+let tabId = null, P = { ...DEF }, last = null, blocksSig = "", health = null;
+const send = (m) => (tabId ? chrome.tabs.sendMessage(tabId, m).catch(() => null) : Promise.resolve(null));
+
+const nearest = (k, v) => CYCLE[k].find((b) => b[0] === v) || CYCLE[k][0];
+// size slider: the preview follows while dragging, the page gets the value (storage write) as it moves
+const paintRange = () => { const r = $("#size"); r.style.setProperty("--p", `${((r.value - r.min) / (r.max - r.min)) * 100}%`); };
+$("#size").addEventListener("input", (e) => {
+  P.size = +e.target.value; paintRange();
+  if (last) paintPreview(last);
+  chrome.storage.local.set({ size: P.size });
+});
+$("#size").addEventListener("dblclick", () => { chrome.storage.local.set({ size: 1 }); paintPrefs(); });
+async function paintPrefs() {
+  P = { ...DEF, ...(await chrome.storage.local.get([...Object.keys(DEF), "autoOn", "nextUp"])) };
+  for (const k of Object.keys(CYCLE)) {
+    const [, icon, label] = nearest(k, P[k]);
+    const t = $(`[data-cycle="${k}"]`);
+    t.querySelector("b").textContent = icon; t.querySelector("span").textContent = label;
+    t.classList.toggle("alt", P[k] !== DEF[k]);
+  }
+  if (document.activeElement !== $("#size")) $("#size").value = P.size;
+  paintRange();
+  $$("[data-flip]").forEach((t) => t.setAttribute("aria-pressed", String(P[t.dataset.flip] !== "off")));
+  $("#autoOn").checked = !!P.autoOn;
+  $("#nextUp").checked = P.nextUp !== "off";
+  $("#nextUp").disabled = !P.autoOn;
+  if (last) paintPreview(last);
+}
+$$("[data-cycle]").forEach((t) => t.addEventListener("click", async () => {
+  const k = t.dataset.cycle, list = CYCLE[k], i = list.indexOf(nearest(k, P[k]));
+  await chrome.storage.local.set({ [k]: list[(i + 1) % list.length][0] });
+  paintPrefs();
+}));
+$$("[data-flip]").forEach((t) => t.addEventListener("click", async () => {
+  const k = t.dataset.flip;
+  await chrome.storage.local.set({ [k]: P[k] === "off" ? "on" : "off" });
+  paintPrefs();
+}));
+$("#autoOn").addEventListener("change", async (e) => {
+  const st = await send({ type: "state" });
+  if (st && st.vid && !!(st.autoOn ?? st.on) !== e.target.checked) await send({ type: "toggle" }); // also starts / hides this video
+  else await chrome.storage.local.set({ autoOn: e.target.checked });
+  paintPrefs(); setTimeout(paintTab, 300);
+});
+$("#nextUp").addEventListener("change", (e) => chrome.storage.local.set({ nextUp: e.target.checked ? "on" : "off" }));
+
+// timing nudge: the tile opens a small stepper
+const paintNudge = (n) => {
+  const v = n || 0, txt = `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} s`;
+  $("#nudge").textContent = txt;
+  $("#nudgeV").textContent = v ? txt.replace(" s", "") : T("对时");
+  $("#t-nudge").classList.toggle("alt", !!v);
+  $("#nudge0").hidden = !v;
+};
+$("#t-nudge").addEventListener("click", () => {
+  const open = $("#step").hidden;
+  $("#step").hidden = !open; $("#t-nudge").setAttribute("aria-expanded", String(open));
+});
+$$("[data-nudge]").forEach((b) => b.addEventListener("click", async () => { const r = await send({ type: "nudge", delta: +b.dataset.nudge }); if (r) paintNudge(r.nudge); }));
+$("#nudge0").addEventListener("click", async () => { const r = await send({ type: "nudge", reset: true }); if (r) paintNudge(r.nudge); });
+
+// the preview line is the current lyric, drawn the way the settings will show it
+function paintPreview(st) {
+  const c = st.cue;
+  $("#pv").hidden = !c;
+  if (!c) return;
+  const o = $("#pvo");
+  if (c.ruby && P.kana !== "off") o.innerHTML = c.ruby.map(([b, r]) => (r ? `<ruby>${esc(b)}<rt>${esc(r)}</rt></ruby>` : esc(b))).join("");
+  else o.textContent = c.text;
+  o.lang = st.data?.ja ? "ja" : "";
+  o.style.fontSize = `${Math.round(17 * P.size)}px`;
+  $("#pvt").style.fontSize = `${Math.round(12 * P.size)}px`;
+  $("#pvt").textContent = c.tr;
+  $("#pvt").hidden = !c.tr || P.showTr === "off";
+  $("#pv").classList.toggle("idle", !c.live);
+}
+
+async function paintServer() {
+  const r = await chrome.runtime.sendMessage({ type: "health" });
+  const ok = r && r.ok;
+  $("#srv").className = "srv " + (ok ? "ok" : "bad");
+  $("#srv span").textContent = T(!ok ? "本机服务没响应" : r.queue ? "正在处理你打开的视频" : "本机服务");
+  $("#srv").title = ok ? "" : T("在仓库里运行 ./install.sh --restart");
+  health = ok ? r : null;
+  paintTrTile();
+  paintNetease();
+}
+
+const SRC = { studio: T("官方音轨对时"), youtube: T("视频自带字幕"), whisper: T("听歌对时") };
+function sourceLine(d, songs) {
+  const s = d.source || "";
+  const from = [...new Set(songs.map((x) => T.server(x.lyrics_from)).filter(Boolean))];
+  const tr = songs.map((x) => x.tr_from).filter(Boolean);
+  const trKind = !tr.length ? "" : tr.every((t) => /人工|字幕/.test(t)) ? T("人工翻译") : tr.some((t) => /人工|字幕/.test(t)) ? T("部分人工翻译") : T("模型翻译");
+  return [SRC[s] || (s.startsWith("reuse") ? T("复用同场演出") : ""), from.length && T("歌词 {0}", from.join(T("、"))), trKind].filter(Boolean).join(" · ");
+}
+
+function paintTimeline(st, songs) {
+  const dur = st.dur || Math.max(0, ...songs.map((s) => s.t1 || s.t0));
+  $("#tl").hidden = !songs.length || !dur;
+  if ($("#tl").hidden) return;
+  const sig = JSON.stringify([dur | 0, songs.map((s) => [s.t0, s.t1, s.track])]);
+  if (sig !== blocksSig) {
+    blocksSig = sig;
+    // gaps between songs (talk, encore breaks) stay as empty track, so the blocks sit where the songs really are
+    $("#blocks").innerHTML = songs.map((s, i) => {
+      const t1 = s.t1 || songs[i + 1]?.t0 || dur;
+      return `<button data-t="${s.t0}" style="left:${(s.t0 / dur) * 100}%;width:${Math.max(1.2, ((t1 - s.t0) / dur) * 100)}%"` +
+        ` title="${fmt(s.t0)}  ${esc(s.track)}"><span>${esc(s.track)}</span></button>`;
+    }).join("");
+    $$("#blocks button").forEach((b) => b.addEventListener("click", async () => { await send({ type: "seek", t: +b.dataset.t }); setTimeout(paintTab, 250); }));
+    $("#dur").textContent = fmt(dur);
+  }
+  $("#ph").style.left = `${Math.min(100, (st.now / dur) * 100)}%`;
+  $$("#blocks button").forEach((b, i) => {
+    const s = songs[i], t1 = s.t1 || songs[i + 1]?.t0 || dur;
+    b.classList.toggle("on", st.now >= s.t0 && st.now < t1);
+  });
+}
+
+async function paintTab() {
+  const forced = +new URLSearchParams(location.search).get("tab"); // used by the screenshot harness
+  const [tab] = forced ? [await chrome.tabs.get(forced)] : await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return;
+  let st;
+  try { st = await chrome.tabs.sendMessage(tab.id, { type: "state" }); } catch { st = null; }
+  document.body.classList.toggle("novideo", !st || !st.vid);
+  if (!st) return; // not a YouTube / Bilibili page, or opened before the extension loaded
+  tabId = tab.id; last = st;
+  paintBatch(st);
+  if (!st.vid) { $("#song").textContent = T(st.list ? "播放列表" : "打开一个视频再试"); return; }
+  paintNudge(st.nudge);
+  const d = st.data, songs = d?.songs || [];
+  const artists = [...new Set(songs.map((s) => s.artist))];
+  const cur = songs.findIndex((s, i) => st.now >= s.t0 && st.now < (s.t1 || songs[i + 1]?.t0 || Infinity));
+  $("#kick").textContent = songs.length ? T("{0} · {1} 首", artists.length === 1 ? artists[0] : T("{0} 位歌手", artists.length), songs.length) : "Encore";
+  $("#song").textContent = songs.length ? (cur >= 0 ? songs[cur].track : songs.length === 1 ? songs[0].track : T("歌与歌之间")) : (st.title || T("这个视频"));
+  $("#song").title = st.title || "";
+  const busy = d && (d.state === "queued" || d.state === "running");
+  const fresh = !d || ["none", "offline", "error"].includes(d.state) || d.skipped;
+  $("#cta").hidden = !fresh && !busy;
+  $("#go").hidden = !fresh;
+  $("#go").textContent = T(d?.skipped ? "仍然对时" : "开始对时");
+  $("#pbar").hidden = !busy;
+  if (busy) $("#pfill").style.width = `${Math.round((d.progress || 0.04) * 100)}%`;
+  $("#sub").textContent = !d || d.state === "none" ? T("还没对过时") : d.state === "offline" ? T("本机服务没开") : d.state === "error" ? T("上次没对上，可以再试一次")
+    : d.skipped ? T("不是音乐视频，已跳过") : busy ? T.server(d.state === "queued" && d.position > 1 ? `排队中 · 前面还有 ${d.position - 1} 个` : d.stage) || T("对时中…")
+    : songs.length ? sourceLine(d, songs) : T("没认出能对上的歌");
+  const done = d && d.state === "done" && !d.skipped && songs.length;
+  $("#acts").hidden = !done;
+  if (done) $("#hide").textContent = T(st.on ? "这个视频不显示" : "在这个视频显示");
+  $("#t-kana").hidden = !d?.ja;
+  paintTrTile();
+  paintTimeline(st, songs);
+  paintPreview(st);
+  paintNext(st);
+}
+
+// next-up: which song it is and how far its preparation got
+const nextCache = {};
+async function paintNext(st) {
+  const note = $("#nextNote");
+  const nx = st.next;
+  if (!nx || !P.autoOn || P.nextUp === "off") { note.hidden = true; return; }
+  const j = await chrome.runtime.sendMessage({ type: "job", vid: nx, start: false });
+  if (st.nextTitle) nextCache[nx] = st.nextTitle; else if (j && j.title) nextCache[nx] = j.title;
+  const raw = (nextCache[nx] || "").replace(/^.*?\s[-–—|]\s/, "").replace(/[【\[(（「].*?[】\])）」]/g, " ").trim();
+  const name = raw ? ` · ${raw}` : "";
+  const s = j && j.state;
+  const txt = !j || s === "offline" ? "" :
+    s === "done" ? T(j.skipped ? "下一首不是音乐，不用准备{0}" : (j.cues || []).length ? "下一首已对好{0}" : "下一首没找到歌词{0}", name) :
+    s === "running" ? T("下一首准备中 {0}%{1}", Math.round((j.progress || 0.02) * 100), name) :
+    s === "queued" ? T(j.stage === "看看是不是音乐…" ? "下一首：看是不是音乐{0}" : "下一首排队中，这首对完就开始{0}", name) :
+    s === "error" ? T("下一首没对上{0}", name) :
+    T(st.nextSent ? "下一首已交给后台{0}" : "这首对好后开始准备下一首{0}", name);
+  note.textContent = txt;
+  note.className = s === "done" && !j.skipped && (j.cues || []).length ? "ok" : s === "running" ? "busy" : "";
+  note.hidden = !txt;
+}
+
+async function paintBatch(st) {
+  const r = await chrome.runtime.sendMessage({ type: "batch" });
+  const has = r && r.total > 0;
+  $("#batch").hidden = !st?.list && !has;
+  if ($("#batch").hidden) return;
+  $("#btitle").textContent = st?.list ? `${T(st.site === "bili" ? "这个视频的分 P" : "这个播放列表")}${st.listCount ? ` · ${st.listCount}` : ""}` : T("后台队列");
+  $("#bgo").hidden = !st?.list;
+  if (r && document.activeElement !== $("#bmode")) $("#bmode").value = r.mode;
+  $("#bfill").style.width = has ? `${Math.round((r.done / r.total) * 100)}%` : "0";
+  $("#bnote").textContent = !has ? T("整个列表放到后台对好") : r.done + r.error >= r.total ? T("{0} 个都对好了", r.total)
+    : `${r.done} / ${r.total}${r.error ? ` · ${T("{0} 个打不开", r.error)}` : ""} · ${r.active ? T("正在跑") : T.server(r.why)}`;
+}
+$("#bmode").addEventListener("change", async (e) => { await chrome.runtime.sendMessage({ type: "batchMode", mode: e.target.value }); paintTab(); });
+$("#bgo").addEventListener("click", async () => {
+  $("#bgo").textContent = T("正在读列表…");
+  const r = await send({ type: "prefetch" });
+  $("#bgo").textContent = T(r && r.sent ? "已加入后台" : "没读到视频");
+  setTimeout(paintTab, 400);
+});
+$("#go").addEventListener("click", async () => { await send({ type: "start" }); setTimeout(paintTab, 300); });
+$("#hide").addEventListener("click", async () => { await send({ type: "toggleVideo" }); setTimeout(paintTab, 300); });
+$("#redo").addEventListener("click", async () => { await send({ type: "start", force: true }); setTimeout(paintTab, 300); });
+$("#keysbtn").addEventListener("click", () => {
+  const open = $("#keys").hidden;
+  $("#keys").hidden = !open; $("#keysbtn").setAttribute("aria-expanded", String(open));
+});
+
+// translation tile only when there is (or could be) a translation: this video already has one, or a backend is set
+function paintTrTile() {
+  const d = last?.vid ? last.data : null;
+  $("#t-tr").hidden = d?.songs?.length ? !d.tr : health?.translation === "off";
+}
+// NetEase (opt-in on the server) needs access to music.163.com, asked for only when that source is on
+async function paintNetease() {
+  const want = !!health?.sources?.includes("netease");
+  const has = want && (await chrome.permissions.contains({ origins: ["https://music.163.com/*"] }));
+  $("#ne").hidden = !want || has;
+}
+$("#negrant").addEventListener("click", async () => {
+  if (await chrome.permissions.request({ origins: ["https://music.163.com/*"] })) chrome.runtime.sendMessage({ type: "netease" });
+  paintNetease();
+});
+
+T.dom(document.body);
+paintPrefs(); paintServer(); paintTab();
+setInterval(paintTab, 1000);
+setInterval(paintServer, 3000);

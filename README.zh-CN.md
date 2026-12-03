@@ -1,0 +1,104 @@
+<p align="right"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a></p>
+
+# Encore · 现场歌词
+
+在 YouTube 和 B 站上给**现场版**显示自动对时的双语歌词：整场演唱会、音乐节、串烧、翻唱都行。Encore 听实际唱了什么，再把录音室歌词逐句对上去，所以乐队唱慢了、跳了一段、几首连着唱，歌词也不会跑偏。
+
+<a href="docs/demo.mp4"><img src="docs/demo.png" alt="整场演唱会播放时，Encore 自动切到下一首歌，每句歌词连同翻译按演唱时间出现" width="100%"></a>
+
+<sub>演示：一场 58 分钟的音乐节演出。Encore 认出 11 首歌，自动切歌，逐句对时。这里隐去了视频画面，只显示 Encore 的歌词层。</sub>
+
+## 能做什么
+
+- **对现场，不只对录音室版。** 按这一场的实际演唱逐句对齐，变速、加长前奏、跳段都不影响。
+- **整场演唱会。** 从章节、简介里的曲目表、评论区网友贴的曲目表认歌，也可以（可选）让语言模型读转写来认。歌与歌之间自动切换。
+- **双语。** 原文下面是翻译（默认简体中文），日文汉字上标假名。
+- **第二次秒开。** 结果永久缓存。别人重传的同一场演出，靠音频指纹认出来，直接套用。
+- **播放列表后台处理。** 整个列表交给后台慢慢对好；你点开的视频永远插队。
+
+## 需要
+
+- **Apple Silicon** 的 Mac（M1 及以后）。听写在本机用 [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) 跑。Intel Mac、Windows、Linux 暂不支持。
+- Google Chrome（或能加载已解压扩展的 Chromium 浏览器）
+- [Homebrew](https://brew.sh)：安装脚本用它补装缺的 `uv`、`yt-dlp`、`ffmpeg`、`node`
+- 约 3 GB 硬盘空间（Python 环境和 Whisper 模型）
+
+## 安装
+
+```bash
+git clone https://github.com/Rexxall/encore-lyrics.git
+cd encore-lyrics
+./install.sh
+```
+
+安装脚本会检查是不是 Apple Silicon、装好上面的工具和 Python 环境、把本机服务设成登录自启（`127.0.0.1:8796`，LaunchAgent 名 `local.encore-lyrics`），最后打开 `chrome://extensions`。在那里：
+
+1. 打开右上角的**开发者模式**。
+2. 点**加载已解压的扩展程序**，选 `extension` 文件夹。路径已经复制好了：在选文件窗口按 <kbd>⌘</kbd><kbd>⇧</kbd><kbd>G</kbd> 粘贴即可。
+
+打开第一个视频时会下载一次 Whisper 模型（约 1.6 GB）。
+
+```bash
+./install.sh --restart   # 改完配置后重启服务
+./install.sh --remove    # 停掉服务、去掉登录自启
+```
+
+## 翻译（可选）
+
+不配模型时，只显示原文，认歌只靠标题、章节和简介。想要翻译，或者想在没有曲目表的演唱会里认歌，编辑 `~/.config/encore-lyrics/config.env`，再跑 `./install.sh --restart`。任选一种：
+
+| 后端 | 设置 |
+|---|---|
+| Google Gemini API | `GEMINI_API_KEY=...` |
+| OpenAI 或任何兼容接口 | `ENCORE_OPENAI_BASE_URL=https://api.openai.com/v1`、`ENCORE_OPENAI_API_KEY=...`、`ENCORE_OPENAI_MODEL=gpt-4o-mini` |
+| 本机 [Ollama](https://ollama.com)（什么都不出本机） | `ENCORE_OPENAI_BASE_URL=http://127.0.0.1:11434/v1`、`ENCORE_OPENAI_MODEL=qwen2.5:7b` |
+| 关闭 | `ENCORE_LLM=off` |
+
+`ENCORE_TARGET` 设翻译目标语言（默认 `zh-Hans`）。配置文件放在仓库外，权限是 `600`。
+
+## 歌词来源
+
+- **[LRCLIB](https://lrclib.net)**（默认）：社区共建的免费、开放的同步歌词库。Encore 只在运行时用歌手和歌名去查；仓库和扩展里不带任何歌词。感谢 LRCLIB 的维护者和贡献者。
+- **视频自带字幕**（始终开启）：先用上传者字幕和 YouTube 自动字幕判断唱了什么，没有才在本机听写。上传者传了中文字幕时，直接用作翻译。
+- **QQ 音乐**和**网易云音乐**（默认关闭）：中日韩歌曲覆盖更广，常有人工翻译。两者用的都是**非官方、无文档的接口**，随时可能变动或失效，也可能违反这些服务的条款。网易云由扩展借你自己在 Chrome 里的 music.163.com 登录状态去取，开启后弹窗会请你允许访问 music.163.com。风险自负，需要时设 `ENCORE_SOURCES=lrclib,qqmusic,netease`。
+
+## 怎么用
+
+- 播放器右下角多一个票根按钮（或按 <kbd>Alt</kbd><kbd>L</kbd>）：第一次点开始对时，之后点一下显示／隐藏。
+- 工具栏弹窗里有曲目时间轴，可以选显示方式（字幕、侧栏、仅全屏）、字号、翻译和假名。
+- 差一点点：<kbd>Alt</kbd><kbd>]</kbd>／<kbd>Alt</kbd><kbd>[</kbd> 让歌词提前／推后 0.25 秒，按视频记住。
+- 在播放列表页点**后台全部对好**，整个列表交给后台处理。
+
+## 原理
+
+```
+YouTube / B 站页面 ── 扩展（只管画） ── service worker ── 127.0.0.1:8796 本机服务
+                                                           │
+  yt-dlp 读标题、章节、简介 → 候选歌曲 → LRCLIB 取录音室歌词（每首几份候选）
+  上传者字幕／自动字幕，或下载音频 → mlx-whisper 分段听写（先 75 秒，之后每 4 分钟）
+  每段：粗定位 + 逐句候选 + 动态规划 → 先出原文 → 再补翻译
+  音频指纹：同一场演出的重传直接套用已对好的结果
+```
+
+## 隐私
+
+- 服务只听 `127.0.0.1`，拒绝网页来源的请求，只接受扩展和本机工具。
+- 不用 cookie、不登录：yt-dlp 只取公开视频。音频听写完立刻删除。
+- 会离开本机的：LRCLIB 查询（歌手 + 歌名）；配了翻译后端时，还有要翻译的歌词和认歌用的转写文字。用 Ollama 则什么都不出去。
+- 缓存在 `~/Library/Caches/encore-lyrics`。歌词结果和指纹长期保留（每个视频几 KB）；转写 60 天没用或缓存超过 300 MB 时清掉。
+
+## 设置
+
+全部写在 `~/.config/encore-lyrics/config.env`，参考 [`config.example.env`](config.example.env)。环境变量优先于文件。
+
+| 变量 | 默认 | |
+|---|---|---|
+| `ENCORE_LLM` | `auto` | `auto`、`gemini`、`openai`、`agy`（Antigravity CLI）、`off` |
+| `ENCORE_SOURCES` | `lrclib` | 可加 `qqmusic`、`netease` |
+| `ENCORE_TARGET` | `zh-Hans` | 翻译目标语言 |
+| `ENCORE_WHISPER` | `mlx-community/whisper-large-v3-turbo` | 听写模型 |
+| `ENCORE_PORT` | `8796` | 改了要同步改 `extension/background.js` 里的 `BASE` |
+
+## 许可证
+
+[MIT](LICENSE)。歌词版权归权利人所有；Encore 除了你本机的缓存，不保存也不分发歌词。

@@ -1,0 +1,9 @@
+{
+  "name": "encore-tools",
+  "private": true,
+  "type": "commonjs",
+  "description": "Playwright scripts for screenshots and the README demo",
+  "dependencies": {
+    "playwright": "^1.49.1"
+  }
+}

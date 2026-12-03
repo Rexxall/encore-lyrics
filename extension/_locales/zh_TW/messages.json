@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Encore · 现场歌词" },
+  "description": { "message": "在 YouTube 和 B 站视频上显示自动对时的双语歌词，跟得上现场、整场和串烧。" },
+  "toggle": { "message": "开始 / 显示 / 隐藏歌词" }
+}

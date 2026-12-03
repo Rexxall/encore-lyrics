@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Encore · Live Lyrics" },
+  "description": { "message": "Time-synced, bilingual lyrics for live music on YouTube and Bilibili: full concerts, festival sets and medleys." },
+  "toggle": { "message": "Start / show / hide lyrics" }
+}

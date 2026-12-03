@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+*.pyc
+.DS_Store
+tools/node/node_modules/
+runs/
+shots/
+docs/frames/
+*.env
+!config.example.env

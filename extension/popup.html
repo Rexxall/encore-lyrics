@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <main>
+    <header class="head">
+      <span class="kick" id="kick">Encore</span>
+      <b class="song" id="song">打开一个 YouTube 或 B 站视频</b>
+      <span class="sub" id="sub"></span>
+    </header>
+
+    <div class="tl" id="tl" hidden>
+      <div class="blocks" id="blocks"></div>
+      <i class="ph" id="ph"></i>
+      <div class="axis"><span>0:00</span><span id="dur"></span></div>
+    </div>
+
+    <figure class="pv" id="pv" hidden>
+      <div class="o" id="pvo"></div>
+      <div class="t" id="pvt"></div>
+    </figure>
+
+    <div class="size">
+      <span class="a1" aria-hidden="true">A</span>
+      <input type="range" id="size" min="0.75" max="1.4" step="0.05" value="1" aria-label="歌词字号">
+      <span class="a2" aria-hidden="true">A</span>
+    </div>
+
+    <div class="cta" id="cta" hidden>
+      <button id="go" class="primary">开始对时</button>
+      <div class="pbar" id="pbar" hidden><i id="pfill"></i></div>
+    </div>
+
+    <div class="tiles" id="tiles">
+      <button class="tile" id="t-mode" data-cycle="mode"><b>▭</b><span>字幕</span></button>
+      <button class="tile" id="t-tr" data-flip="showTr" aria-pressed="true"><b>译</b><span>翻译</span></button>
+      <button class="tile" id="t-kana" data-flip="kana" aria-pressed="true"><b lang="ja">あ</b><span>假名</span></button>
+      <button class="tile" id="t-pos" data-cycle="pos"><b>↓</b><span>靠下</span></button>
+      <button class="tile" id="t-nudge" aria-expanded="false"><b>±</b><span id="nudgeV">对时</span></button>
+    </div>
+    <div class="step" id="step" hidden>
+      <button data-nudge="-0.25" aria-label="歌词提前 0.25 秒">−</button>
+      <output id="nudge">0.00 s</output>
+      <button data-nudge="0.25" aria-label="歌词推后 0.25 秒">+</button>
+      <button id="nudge0" class="link">归零</button>
+    </div>
+
+    <div class="acts" id="acts" hidden>
+      <button id="hide" class="link">这个视频不显示</button>
+      <button id="redo" class="link">重新对时</button>
+    </div>
+
+    <div class="ne" id="ne" hidden>
+      <span>网易云歌词源已开启，需要允许扩展访问 music.163.com</span>
+      <button id="negrant" class="primary">允许读取网易云</button>
+    </div>
+
+    <section class="list">
+      <label class="sw"><span>打开视频就对时</span><input type="checkbox" id="autoOn" role="switch"></label>
+      <label class="sw"><span class="lbl">提前对好列表下一首<small id="nextNote" hidden></small></span><input type="checkbox" id="nextUp" role="switch"></label>
+      <div class="batch" id="batch" hidden>
+        <div class="bhead"><span id="btitle">后台队列</span><button id="bgo" class="link">后台全部对好</button></div>
+        <div class="bbar"><i id="bfill"></i></div>
+        <div class="bfoot"><span id="bnote"></span>
+          <select id="bmode" aria-label="后台什么时候跑">
+            <option value="paused">暂停</option><option value="night_or_idle">夜里或空闲</option><option value="always">随时</option>
+          </select></div>
+      </div>
+    </section>
+
+    <footer>
+      <span id="srv" class="srv"><i></i><span>本机服务</span></span>
+      <button class="keysbtn" id="keysbtn" aria-expanded="false">快捷键</button>
+      <span class="sig" aria-hidden="true">R.</span>
+    </footer>
+    <dl class="keys" id="keys" hidden>
+      <dt><kbd>Alt</kbd><kbd>L</kbd></dt><dd>开关歌词</dd>
+      <dt><kbd>Alt</kbd><kbd>P</kbd> · <kbd>⇧</kbd>点票根</dt><dd>画中画</dd>
+      <dt><kbd>Alt</kbd><kbd>[</kbd><kbd>]</kbd></dt><dd>歌词提前／推后</dd>
+      <dt>画中画里 <kbd>+</kbd><kbd>−</kbd></dt><dd>字号</dd>
+    </dl>
+  </main>
+  <script src="i18n.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
