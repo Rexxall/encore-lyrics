@@ -161,15 +161,16 @@ body.novideo .size { display: none; }
 .trs .primary { padding: 0 16px; height: 28px; font-size: 12px; }
 
 /* no local server: a ticket. The stub says what works now; the tear-off part unlocks live videos and translation */
-.tk { --stub: 112px; position: relative; display: grid; grid-template-columns: 1fr var(--stub); border-radius: 12px; background: var(--fill); }
+.tk { --stub: 120px; position: relative; display: grid; grid-template-columns: 1fr var(--stub); border-radius: 12px; background: var(--fill); }
 .tk::before, .tk::after { content: ""; position: absolute; left: calc(100% - var(--stub) - 7px); width: 14px; height: 14px;
   border-radius: 50%; background: var(--bg); }
 .tk::before { top: -7px; } .tk::after { bottom: -7px; }
 .tkl { padding: 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .tkl b { font-size: 13px; font-weight: 650; }
 .tkl span { font-size: 12px; color: var(--mut); text-wrap: pretty; }
-.tkr { padding: 12px 10px; border-left: 1.5px dashed var(--line); display: flex; flex-direction: column; gap: 7px; align-items: stretch; }
+.tkl span.phr { word-break: keep-all; }   /* Chinese breaks only where a <wbr> is placed, never inside a word */
+.tkr { padding: 12px 12px 12px 14px; border-left: 1.5px dashed var(--line); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .tkr b { font-size: 11px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
-.tkr .primary { padding: 7px 0; border-radius: 9px; font-size: 12px; white-space: nowrap; }
-.tkr .link { text-align: center; text-decoration: none; white-space: nowrap; }
-html[lang="en"] .tk { --stub: 124px; }
+.tkr .primary { align-self: stretch; padding: 7px 0; border-radius: 9px; font-size: 12px; white-space: nowrap; }
+.tkr .link { text-decoration: none; white-space: nowrap; }
+html[lang="en"] .tk { --stub: 128px; }

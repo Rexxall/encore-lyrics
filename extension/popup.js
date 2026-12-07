@@ -309,9 +309,12 @@ $("#trsave").addEventListener("click", async () => {
 });
 function say(t, cls) { $("#trmsg").textContent = t; $("#trmsg").className = cls; }
 
+// break the Chinese line between phrases, not in the middle of 直接
+$("#liteSub").innerHTML = esc(T("官方 MV 和录音室版直接出歌词")).replace("版直接", "版<wbr>直接");
 $("#litecopy").addEventListener("click", async () => {
   await navigator.clipboard.writeText("git clone https://github.com/Rexxall/encore-lyrics.git && cd encore-lyrics && ./install.sh");
   const b = $("#litecopy"); b.textContent = T("已复制"); b.title = T("粘到“终端”里回车");
+  $("#liteSub").classList.remove("phr");
   $("#liteSub").textContent = T("打开“终端”，粘贴后回车。装好后这张票会自己消失");
   setTimeout(() => { b.textContent = T("复制安装命令"); }, 2400);
 });
