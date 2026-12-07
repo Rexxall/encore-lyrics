@@ -2,7 +2,11 @@
 
 # Encore · 现场歌词
 
+<p><img alt="Chrome extension" src="https://img.shields.io/badge/Chrome-extension-3fd6c6?logo=googlechrome&logoColor=white"> <img alt="Live mode: Apple Silicon Mac" src="https://img.shields.io/badge/%E7%8E%B0%E5%9C%BA%E7%89%88-Apple%20Silicon%20Mac-555?logo=apple"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-555"></p>
+
 在 YouTube 和 B 站上给**现场版**显示自动对时的双语歌词：整场演唱会、音乐节、串烧、翻唱都行。Encore 听实际唱了什么，再把录音室歌词逐句对上去，所以乐队唱慢了、跳了一段、几首连着唱，歌词也不会跑偏。
+
+**两种用法。** 只装扩展：官方 MV 和录音室版，任何电脑的 Chrome 都行。加装本机服务：现场版、整场演唱会、翻译和假名，需要 Apple Silicon 的 Mac。
 
 https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 
@@ -17,6 +21,8 @@ https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 - **播放列表后台处理。** 整个列表交给后台慢慢对好；你点开的视频永远插队。
 
 ## 需要
+
+只装扩展的话，有 Chrome 就行。本机服务需要：
 
 - **Apple Silicon** 的 Mac（M1 及以后）。听写在本机用 [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) 跑。Intel Mac、Windows、Linux 暂不支持。
 - Google Chrome（或能加载已解压扩展的 Chromium 浏览器）
@@ -71,9 +77,9 @@ cd encore-lyrics
 
 ## 怎么用
 
-- 播放器右下角多一个票根按钮（或按 <kbd>Alt</kbd><kbd>L</kbd>）：第一次点开始对时，之后点一下显示／隐藏。
+- 播放器右下角多一个票根按钮（或按 <kbd>⌥ Option</kbd><kbd>L</kbd>）：第一次点开始对时，之后点一下显示／隐藏。
 - 工具栏弹窗里有曲目时间轴，可以选显示方式（字幕、侧栏、仅全屏）、字号、翻译和假名。
-- 差一点点：<kbd>Alt</kbd><kbd>]</kbd>／<kbd>Alt</kbd><kbd>[</kbd> 让歌词提前／推后 0.25 秒，按视频记住。
+- 差一点点：<kbd>⌥ Option</kbd><kbd>]</kbd>／<kbd>⌥ Option</kbd><kbd>[</kbd> 让歌词提前／推后 0.25 秒，按视频记住。
 - 在播放列表页点**后台全部对好**，整个列表交给后台处理。
 
 ## 原理

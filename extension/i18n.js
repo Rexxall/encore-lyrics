@@ -166,7 +166,10 @@
     [/^下载音频失败：/, "Audio download failed: "],
   ];
   const fill = (s, a) => s.replace(/\{(\d)\}/g, (_, i) => a[i] ?? "");
-  const T = (key, ...a) => fill(zh ? key : EN[key] ?? key, a);
+  // Macs call the key Option and print it ⌥; keep "Alt" elsewhere
+  const MAC = /Mac/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+  const keys = (s) => (MAC && typeof s === "string" ? s.replace(/\bAlt\+/g, "⌥").replace(/Shift\+/g, "⇧") : s);
+  const T = (key, ...a) => keys(fill(zh ? key : EN[key] ?? key, a));
   T.zh = zh;
   T.server = (s) => {
     if (zh || !s) return s;
@@ -176,6 +179,7 @@
   };
   // static HTML: translate text nodes and labels that have an entry
   T.dom = (root) => {
+    if (MAC) for (const k of root.querySelectorAll("kbd")) if (k.textContent === "Alt") { k.textContent = "⌥"; k.title = "Option"; }
     if (zh) return;
     document.documentElement.lang = "en";
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

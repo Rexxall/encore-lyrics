@@ -2,7 +2,11 @@
 
 # Encore
 
+<p><img alt="Chrome extension" src="https://img.shields.io/badge/Chrome-extension-3fd6c6?logo=googlechrome&logoColor=white"> <img alt="Live mode: Apple Silicon Mac" src="https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%83%96-Apple%20Silicon%20Mac-555?logo=apple"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-555"></p>
+
 YouTube と bilibili の**ライブ映像**に、タイミングの合った対訳歌詞を表示する Chrome 拡張です。フルライブ、フェス、メドレー、カバーに対応します。実際に歌われた内容を聞き取り、スタジオ版の歌詞を一行ずつ合わせるので、テンポが落ちても、一番を飛ばしても、三曲続けて演奏しても歌詞がずれません。
+
+**使い方は二通り。** 拡張機能だけ：公式 MV とスタジオ音源、どのパソコンの Chrome でも。ローカルサーバーを追加：ライブ映像、フルライブ、翻訳、ふりがな（Apple Silicon の Mac）。
 
 https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 
@@ -17,6 +21,8 @@ https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 - **プレイリストをバックグラウンドで。** リストごと預けておけば空き時間に準備します。開いた動画はいつも最優先です。
 
 ## 動作環境
+
+拡張機能だけなら Chrome があれば十分です。ローカルサーバーには次が必要です：
 
 - **Apple Silicon** の Mac（M1 以降）。文字起こしは [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) でローカルに実行します。Intel Mac、Windows、Linux には今のところ対応していません。
 - Google Chrome（またはパッケージ化されていない拡張機能を読み込める Chromium 系ブラウザ）
@@ -71,9 +77,9 @@ cd encore-lyrics
 
 ## 使い方
 
-- プレーヤー右下にチケット型のボタンが出ます（<kbd>Alt</kbd><kbd>L</kbd> でも可）。一回目でタイミング合わせが始まり、その後は歌詞の表示・非表示を切り替えます。
+- プレーヤー右下にチケット型のボタンが出ます（<kbd>⌥ Option</kbd><kbd>L</kbd> でも可）。一回目でタイミング合わせが始まり、その後は歌詞の表示・非表示を切り替えます。
 - ツールバーのポップアップでは、セットリストのタイムラインを見ながら、表示方法（字幕、サイドパネル、全画面のみ）、文字の大きさ、訳、ふりがなを選べます。
-- 少しずれるときは <kbd>Alt</kbd><kbd>]</kbd>／<kbd>Alt</kbd><kbd>[</kbd> で 0.25 秒ずつ前後に動かせます。動画ごとに記憶します。
+- 少しずれるときは <kbd>⌥ Option</kbd><kbd>]</kbd>／<kbd>⌥ Option</kbd><kbd>[</kbd> で 0.25 秒ずつ前後に動かせます。動画ごとに記憶します。
 - プレイリストのページで **Prepare all in background**（英語表示の場合。中国語表示では「后台全部对好」）を押すと、リスト全体を順に処理します。
 
 拡張機能の画面は Chrome の言語に合わせて中国語か英語で表示されます（中国語以外は英語）。

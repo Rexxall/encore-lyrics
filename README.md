@@ -2,7 +2,11 @@
 
 # Encore
 
+<p><img alt="Chrome extension" src="https://img.shields.io/badge/Chrome-extension-3fd6c6?logo=googlechrome&logoColor=white"> <img alt="Live mode: Apple Silicon Mac" src="https://img.shields.io/badge/Live%20mode-Apple%20Silicon%20Mac-555?logo=apple"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-555"></p>
+
 Time-synced, bilingual lyrics for **live** music on YouTube and Bilibili: full concerts, festival sets, medleys and covers. Encore listens to what is actually sung and lines the studio lyrics up with it, so lyrics stay on time when the band slows down, skips a verse, or runs three songs together.
+
+**Two ways to use it.** Extension only: official music videos and studio uploads, in Chrome on any computer. With the local server: live videos, whole concerts, translation and furigana, on an Apple Silicon Mac.
 
 https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 
@@ -17,6 +21,8 @@ https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 - **Playlists in the background.** Queue a whole playlist and it gets prepared while you're away; the video you open always jumps the queue.
 
 ## Requirements
+
+For the extension alone, Chrome is enough. The local server needs:
 
 - A Mac with **Apple Silicon** (M1 or later). Transcription runs locally on [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper). Intel Macs, Windows and Linux are not supported yet.
 - Google Chrome (or another Chromium browser that can load unpacked extensions)
@@ -71,9 +77,9 @@ The popup writes `~/.config/encore-lyrics/config.env`. You can also edit that fi
 
 ## Use
 
-- A ticket button appears at the bottom right of the player (or press <kbd>Alt</kbd><kbd>L</kbd>). The first click starts aligning; after that it shows and hides the lyrics.
+- A ticket button appears at the bottom right of the player (or press <kbd>⌥ Option</kbd><kbd>L</kbd>). The first click starts aligning; after that it shows and hides the lyrics.
 - The toolbar popup shows the setlist on a timeline and sets the layout (overlay, side panel, fullscreen only), text size, translation and furigana.
-- Slightly early or late? <kbd>Alt</kbd><kbd>]</kbd> / <kbd>Alt</kbd><kbd>[</kbd> shifts lyrics by 0.25 s, remembered per video.
+- Slightly early or late? <kbd>⌥ Option</kbd><kbd>]</kbd> / <kbd>⌥ Option</kbd><kbd>[</kbd> shifts lyrics by 0.25 s, remembered per video.
 - On a playlist page, **Prepare all in background** queues the whole list.
 
 The extension's interface follows Chrome's language: Chinese, or English for every other language.
