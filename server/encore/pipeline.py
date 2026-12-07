@@ -70,8 +70,10 @@ def cached(video_id):
 
 
 def _translations(song):
-    """-> (translation map, where it came from); cached per lyrics record."""
-    p = vdir("_tr") / f"{song['id']}.json"
+    """-> (translation map, where it came from); cached per lyrics record and target language."""
+    p = vdir("_tr") / f"{song['id']}.{config.TARGET_LANG}.json"
+    if not p.exists() and config.TARGET_LANG == "zh-Hans" and (vdir("_tr") / f"{song['id']}.json").exists():
+        p = vdir("_tr") / f"{song['id']}.json"  # written before the cache knew the language (always Simplified Chinese)
     if p.exists():
         d = json.loads(p.read_text())
         return (d["tr"], d["from"]) if "from" in d else (d, "模型翻译" if d else "")
@@ -79,7 +81,7 @@ def _translations(song):
     human = song.get("tr") or {}
     if lang_of([t for _, t in song["lines"]]) == config.TARGET_LANG.split("-")[0].lower():  # already in the target language
         tr, src = {}, ""
-    elif sum(t in human for t in uniq_lines) >= 0.8 * len(uniq_lines):  # a lyrics site has a human translation
+    elif config.TARGET_LANG.startswith("zh") and sum(t in human for t in uniq_lines) >= 0.8 * len(uniq_lines):  # a Chinese lyrics site has a human translation
         tr, src = human, "网易云人工翻译" if str(song["id"]).startswith("ne") else "QQ 音乐人工翻译"
     else:
         out = llm.translate(uniq_lines, song["artist"], song["track"])

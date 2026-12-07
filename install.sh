@@ -23,7 +23,10 @@ case ${1:-} in
   --remove)
     launchctl bootout gui/$UID $PLIST 2>/dev/null || true
     rm -f $PLIST
-    say "removed $LABEL (cache: ~/Library/Caches/encore-lyrics, config: $CONF)"
+    say "removed $LABEL. Kept, delete by hand if you want them gone:"
+    print -l "  config and API keys: $CONF" "  cache and lyrics results: ~/Library/Caches/encore-lyrics" \
+      "  Whisper model: ~/.cache/huggingface/hub/models--mlx-community--whisper-*" "  log: $LOG" \
+      "  the extension: remove it on chrome://extensions"
     exit 0 ;;
   --restart)
     [[ -f $PLIST ]] || die "not installed yet, run ./install.sh first"
@@ -37,6 +40,8 @@ esac
 [[ $(uname -s) == Darwin && $(uname -m) == arm64 ]] || die "Encore needs an Apple Silicon Mac (mlx-whisper). Other platforms are not supported yet."
 
 # 2. Tools: uv (Python), yt-dlp, ffmpeg, node (yt-dlp's YouTube JS runtime).
+# Homebrew installed but its PATH lines never added to the shell profile (a common first-time miss): use it anyway.
+if ! command -v brew >/dev/null && [[ -x /opt/homebrew/bin/brew ]]; then eval "$(/opt/homebrew/bin/brew shellenv)"; fi
 need=()
 for t in yt-dlp ffmpeg node; do command -v $t >/dev/null || need+=$t; done
 if (( ${#need} )); then
@@ -80,10 +85,15 @@ cat > $PLIST <<P
 </dict></plist>
 P
 launchctl bootout gui/$UID $PLIST 2>/dev/null || true
+# something else already on the port would answer the health check and the extension would talk to it
+for i in {1..5}; do lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 1; done   # our old copy shutting down
+if lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then
+  die "port $PORT is already in use by: $(lsof -nP -iTCP:$PORT -sTCP:LISTEN | awk 'NR==2{print $1" (pid "$2")"}'). Stop it, or set ENCORE_PORT in $CONF and BASE in extension/background.js, then rerun."
+fi
 launchctl bootstrap gui/$UID $PLIST
 say "server installed as $LABEL, waiting for it to come up"
 for i in {1..60}; do
-  curl -fs http://127.0.0.1:$PORT/v1/health >/dev/null 2>&1 && break
+  curl -fs http://127.0.0.1:$PORT/v1/health 2>/dev/null | grep -q '"translation"' && break
   sleep 1
 done
 curl -fs http://127.0.0.1:$PORT/v1/health >/dev/null 2>&1 && say "server is up: http://127.0.0.1:$PORT/v1/health" \
