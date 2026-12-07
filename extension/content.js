@@ -72,7 +72,8 @@
   });
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const vidFromUrl = () => SITE.vid() || (SITE.miniActive() ? S.vid : null);
-  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const fmt = (s) => { s = Math.floor(s); const m = String(Math.floor(s / 60) % 60), ss = String(s % 60).padStart(2, "0");
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${m.padStart(2, "0")}:${ss}` : `${m}:${ss}`; };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // ---------- overlay (inside the player, so fullscreen follows it) ----------
@@ -333,12 +334,19 @@
   // ---------- data ----------
   async function fetchJob(start, force = false, auto = false) {
     const vid = S.vid;
-    const r = await send({ type: "job", vid, start, force, auto, watch: true });
+    let r = await send({ type: "job", vid, start, force, auto, watch: true });
     if (vid !== S.vid) return null;
+    // no local server: official videos / studio uploads still get LRCLIB's own timing (YouTube only)
+    let liteMiss = false;
+    if (r.state === "offline" && !BILI && (start || S.on || S.autoOn)) {
+      const L = await liteJob(vid);
+      if (vid !== S.vid) return null;
+      if (L) { clearTimeout(S.retry); r = L; } else liteMiss = true;
+    }
     if (r.state === "offline") {
       // only speak up when asked; a passive page visit with the server off stays silent
       if (start || S.on) {
-        status(T("连不上本机服务，正在重试…"), { err: true });
+        status(liteMiss ? T("没开本机服务：免装模式只对得上官方 MV 和录音室版") : T("连不上本机服务，正在重试…"), liteMiss ? { hold: true } : { err: true });
         // the service restarts in a few seconds (launchd); keep trying instead of leaving a stale error up
         clearTimeout(S.retry);
         S.retry = setTimeout(() => { if (vid === S.vid) fetchJob(start, force).then((x) => {
@@ -369,7 +377,7 @@
       if (!S.doneShown) {
         S.doneShown = true;
         const n = (r.cues || []).length;
-        status(n ? T("已对好 {0} 首 · {1} 句", (r.songs || []).length, n) : T("没认出能对上的歌"), { hold: !n });
+        status(!n ? T("没认出能对上的歌") : r.lite ? T("免装模式 · {0} · {1} 句", r.songs[0].track, n) : T("已对好 {0} 首 · {1} 句", (r.songs || []).length, n), { hold: !n });
         if (n) setTimeout(zhNotice, 2700);
         if (!n) setTimeout(() => status(""), 6000);
       } else status("");
@@ -383,6 +391,16 @@
     syncTrack();
     tick();
     return r;
+  }
+  // the page-world script publishes the playing video's title, channel and length; wait briefly for this video's
+  async function liteJob(vid) {
+    for (let i = 0; i < 20; i++) {
+      let m = null;
+      try { m = JSON.parse(document.documentElement.getAttribute("data-encore-meta") || "null"); } catch { /* half written */ }
+      if (m && m.id === vid && m.len) return send({ type: "lite", meta: m }).then((r) => (r && r.state === "done" ? r : null));
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+    return null;
   }
   function startPoll() {
     stopPoll();

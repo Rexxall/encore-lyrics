@@ -25,6 +25,8 @@ https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 
 ## 安装
 
+**先不装服务试试。** 点绿色的 **Code** → **Download ZIP**，解压后只加载 `extension` 文件夹（下面第 1、2 步，跳过 `./install.sh`）。官方 MV 和录音室版点一下票根，一秒内就有 LRCLIB 的同步歌词。现场版、翻译和假名要装本机服务，弹窗里会给你安装命令。
+
 ```bash
 git clone https://github.com/Rexxall/encore-lyrics.git
 cd encore-lyrics
@@ -89,7 +91,7 @@ YouTube / B 站页面 ── 扩展（只管画） ── service worker ── 
 
 - 服务只听 `127.0.0.1`，拒绝网页来源的请求，只接受扩展和本机工具。
 - 不用 cookie、不登录：yt-dlp 只取公开视频。音频听写完立刻删除。
-- 会离开本机的：LRCLIB 查询（歌手 + 歌名）；配了翻译后端时，还有要翻译的歌词和认歌用的转写文字。用 Ollama 则什么都不出去。
+- 会离开本机的：LRCLIB 查询（歌手 + 歌名；免装模式下由浏览器用视频标题去查）；配了翻译后端时，还有要翻译的歌词和认歌用的转写文字。用 Ollama 则什么都不出去。
 - 缓存在 `~/Library/Caches/encore-lyrics`。歌词结果和指纹长期保留（每个视频几 KB）；转写 60 天没用或缓存超过 300 MB 时清掉。
 
 ## 设置

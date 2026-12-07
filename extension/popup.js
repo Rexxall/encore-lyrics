@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const fmt = (s) => { s = Math.floor(s); const m = String(Math.floor(s / 60) % 60), ss = String(s % 60).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${m.padStart(2, "0")}:${ss}` : `${m}:${ss}`; };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const DEF = { mode: "overlay", pos: "low", kana: "on", size: 1, showTr: "on" };
 const CYCLE = {
@@ -91,12 +92,15 @@ async function paintServer() {
   $("#srv span").textContent = T(!ok ? "本机服务没响应" : r.queue ? "正在处理你打开的视频" : "本机服务");
   $("#srv").title = ok ? "" : T("在仓库里运行 ./install.sh --restart");
   health = ok ? r : null;
+  // no server: the ticket explains the no-server mode and how to get the rest; settings that need the server step aside
+  $("#lite").hidden = ok; $("#srv").hidden = !ok; $("#trrow").hidden = !ok;
+  if (!ok) $("#trp").hidden = true;
   paintTrTile();
   paintNetease();
   paintTrRow();
 }
 
-const SRC = { studio: T("官方音轨对时"), youtube: T("视频自带字幕"), whisper: T("听歌对时") };
+const SRC = { lite: T("免装模式"), studio: T("官方音轨对时"), youtube: T("视频自带字幕"), whisper: T("听歌对时") };
 function sourceLine(d, songs) {
   const s = d.source || "";
   const from = [...new Set(songs.map((x) => T.server(x.lyrics_from)).filter(Boolean))];
@@ -143,7 +147,7 @@ async function paintTab() {
   const d = st.data, songs = d?.songs || [];
   const artists = [...new Set(songs.map((s) => s.artist))];
   const cur = songs.findIndex((s, i) => st.now >= s.t0 && st.now < (s.t1 || songs[i + 1]?.t0 || Infinity));
-  $("#kick").textContent = songs.length ? T("{0} · {1} 首", artists.length === 1 ? artists[0] : T("{0} 位歌手", artists.length), songs.length) : "Encore";
+  $("#kick").textContent = songs.length ? T(songs.length === 1 ? "{0} · 1 首" : "{0} · {1} 首", artists.length === 1 ? artists[0] : T("{0} 位歌手", artists.length), songs.length) : "Encore";
   $("#song").textContent = songs.length ? (cur >= 0 ? songs[cur].track : songs.length === 1 ? songs[0].track : T("歌与歌之间")) : (st.title || T("这个视频"));
   $("#song").title = st.title || "";
   const busy = d && (d.state === "queued" || d.state === "running");
@@ -153,7 +157,7 @@ async function paintTab() {
   $("#go").textContent = T(d?.skipped ? "仍然对时" : "开始对时");
   $("#pbar").hidden = !busy;
   if (busy) $("#pfill").style.width = `${Math.round((d.progress || 0.04) * 100)}%`;
-  $("#sub").textContent = !d || d.state === "none" ? T("还没对过时") : d.state === "offline" ? T("本机服务没开") : d.state === "error" ? T("上次没对上，可以再试一次")
+  $("#sub").textContent = !d || d.state === "none" ? T("还没对过时") : d.state === "offline" ? T("免装模式只对得上官方 MV 和录音室版") : d.state === "error" ? T("上次没对上，可以再试一次")
     : d.skipped ? T("不是音乐视频，已跳过") : busy ? T.server(d.state === "queued" && d.position > 1 ? `排队中 · 前面还有 ${d.position - 1} 个` : d.stage) || T("对时中…")
     : songs.length ? sourceLine(d, songs) : T("没认出能对上的歌");
   const done = d && d.state === "done" && !d.skipped && songs.length;
@@ -286,11 +290,13 @@ $("#trsave").addEventListener("click", async () => {
   if (b === "openai") {
     if (!$("#obase").value.trim() || !$("#omodel").value.trim()) return say(T("填上地址和模型"), "bad");
     Object.assign(set, { ENCORE_LLM: "openai", ENCORE_OPENAI_BASE_URL: $("#obase").value.trim(), ENCORE_OPENAI_MODEL: $("#omodel").value.trim() });
+    // a saved key belongs to its address: moving to another address without typing a key clears it, so it is never sent elsewhere
     if ($("#okey").value.trim()) set.ENCORE_OPENAI_API_KEY = $("#okey").value.trim();
+    else if (set.ENCORE_OPENAI_BASE_URL !== (trS.openai_base || "")) set.ENCORE_OPENAI_API_KEY = "";
   }
   if (b === "ollama") {
     if (!$("#lmodel").value) return say(T("先安装 Ollama 并下载一个模型"), "bad");
-    Object.assign(set, { ENCORE_LLM: "openai", ENCORE_OPENAI_BASE_URL: "http://127.0.0.1:11434/v1", ENCORE_OPENAI_MODEL: $("#lmodel").value });
+    Object.assign(set, { ENCORE_LLM: "openai", ENCORE_OPENAI_BASE_URL: "http://127.0.0.1:11434/v1", ENCORE_OPENAI_MODEL: $("#lmodel").value, ENCORE_OPENAI_API_KEY: "" });
   }
   $("#trsave").disabled = true;
   const r = await chrome.runtime.sendMessage({ type: "settings", set });
@@ -302,3 +308,10 @@ $("#trsave").addEventListener("click", async () => {
   paintServer();
 });
 function say(t, cls) { $("#trmsg").textContent = t; $("#trmsg").className = cls; }
+
+$("#litecopy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText("git clone https://github.com/Rexxall/encore-lyrics.git && cd encore-lyrics && ./install.sh");
+  const b = $("#litecopy"); b.textContent = T("已复制"); b.title = T("粘到“终端”里回车");
+  $("#liteSub").textContent = T("打开“终端”，粘贴后回车。装好后这张票会自己消失");
+  setTimeout(() => { b.textContent = T("复制安装命令"); }, 2400);
+});

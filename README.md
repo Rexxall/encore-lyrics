@@ -25,6 +25,8 @@ https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
 
 ## Install
 
+**Try it first, without the server.** Download the ZIP (green **Code** button → **Download ZIP**), unzip it, and load only the `extension` folder (steps 1–2 below; skip `./install.sh`). Official music videos and studio uploads then get synced lyrics straight from LRCLIB within a second: click the ticket button. Live videos, translation and furigana need the local server, which the popup offers to set up.
+
 ```bash
 git clone https://github.com/Rexxall/encore-lyrics.git
 cd encore-lyrics
@@ -91,7 +93,7 @@ YouTube / Bilibili page ── extension (draws only) ── service worker ─�
 
 - The server listens on `127.0.0.1` only and rejects requests from web pages; only the extension and local tools can call it.
 - No cookies and no login: yt-dlp fetches public videos only. Audio is deleted as soon as it has been transcribed.
-- What leaves your Mac: LRCLIB searches (artist + title), and, only if you configure a translation backend, the lyrics to translate and transcript text for song identification. With Ollama, nothing leaves.
+- What leaves your Mac: LRCLIB searches (artist + title; in no-server mode the browser searches with the video title), and, only if you configure a translation backend, the lyrics to translate and transcript text for song identification. With Ollama, nothing leaves.
 - Cache: `~/Library/Caches/encore-lyrics`. Lyrics results and fingerprints are kept (a few KB per video); transcripts are dropped after 60 days unused or when the cache passes 300 MB.
 
 ## Settings
