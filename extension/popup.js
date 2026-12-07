@@ -112,7 +112,7 @@ function sourceLine(d, songs) {
 function paintTimeline(st, songs) {
   const dur = st.dur || Math.max(0, ...songs.map((s) => s.t1 || s.t0));
   $("#tl").hidden = !songs.length || !dur;
-  if ($("#tl").hidden) return;
+  if ($("#tl").hidden) { $("#setlist").hidden = true; return; }
   const sig = JSON.stringify([dur | 0, songs.map((s) => [s.t0, s.t1, s.track])]);
   if (sig !== blocksSig) {
     blocksSig = sig;
@@ -125,11 +125,38 @@ function paintTimeline(st, songs) {
     $$("#blocks button").forEach((b) => b.addEventListener("click", async () => { await send({ type: "seek", t: +b.dataset.t }); setTimeout(paintTab, 250); }));
     $("#dur").textContent = fmt(dur);
   }
+  paintSetlist(st, songs, dur);
   $("#ph").style.left = `${Math.min(100, (st.now / dur) * 100)}%`;
   $$("#blocks button").forEach((b, i) => {
     const s = songs[i], t1 = s.t1 || songs[i + 1]?.t0 || dur;
     b.classList.toggle("on", st.now >= s.t0 && st.now < t1);
   });
+}
+
+let setSig = "";
+function paintSetlist(st, songs, dur) {
+  const list = $("#setlist");
+  list.hidden = songs.length < 6;   // a handful of songs still reads fine on the strip
+  $("#tl").classList.toggle("dense", !list.hidden);   // the list carries the titles; clipped letters on the strip go
+  if (list.hidden) return;
+  const sig = JSON.stringify(songs.map((s) => [s.t0, s.track]));
+  if (sig !== setSig) {
+    setSig = sig;
+    list.innerHTML = songs.map((s, i) => `<li><button data-t="${s.t0}"><span class="n">${String(i + 1).padStart(2, "0")}</span>` +
+      `<span class="t" title="${esc(s.track)}">${esc(s.track)}</span><time>${fmt(s.t0)}</time></button></li>`).join("");
+    list.querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => { await send({ type: "seek", t: +b.dataset.t }); setTimeout(paintTab, 250); }));
+  }
+  let cur = -1;
+  list.querySelectorAll("button").forEach((b, i) => {
+    const s = songs[i], t1 = s.t1 || songs[i + 1]?.t0 || dur, on = st.now >= s.t0 && st.now < t1;
+    b.classList.toggle("on", on); if (on) cur = i;
+  });
+  // keep the current song in view unless the pointer is in the list (someone is browsing it)
+  if (cur >= 0 && !list.matches(":hover")) {   // scroll the list only, never the popup
+    const li = list.children[cur], top = li.offsetTop - list.offsetTop, bottom = top + li.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top - 4;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 4;
+  }
 }
 
 async function paintTab() {

@@ -174,3 +174,15 @@ body.novideo .size { display: none; }
 .tkr .primary { align-self: stretch; padding: 7px 0; border-radius: 9px; font-size: 12px; white-space: nowrap; }
 .tkr .link { text-decoration: none; white-space: nowrap; }
 html[lang="en"] .tk { --stub: 128px; }
+
+/* whole concerts: the strip gets too thin to read, so the songs are also listed (number, title, start) */
+.setlist { list-style: none; margin: -4px 0 0; padding: 4px; max-height: 196px; overflow-y: auto; border-radius: 12px;
+  background: var(--fill); overscroll-behavior: contain; }
+.setlist button { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: baseline; width: 100%;
+  padding: 6px 8px; border-radius: 8px; text-align: left; font-size: 12px; }
+.setlist button:hover { background: var(--line); }
+.setlist .n, .setlist time { color: var(--mut); font-variant-numeric: tabular-nums; font-size: 11px; }
+.setlist .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setlist button.on { background: var(--accent); color: var(--on-accent); }
+.setlist button.on .n, .setlist button.on time { color: var(--on-accent); }
+.tl.dense .blocks button span { display: none; }

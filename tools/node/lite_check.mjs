@@ -8,7 +8,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "encore-lite-"));
 const ext = path.join(tmp, "ext");
 fs.cpSync(path.resolve(import.meta.dirname, "../../extension"), ext, { recursive: true });
 const bg = path.join(ext, "background.js");
-fs.writeFileSync(bg, fs.readFileSync(bg, "utf8").replace("127.0.0.1:8796", "127.0.0.1:8799"));   // nothing listens there
+fs.writeFileSync(bg, fs.readFileSync(bg, "utf8").replace("127.0.0.1:8796", `127.0.0.1:${process.env.ENCORE_PORT || 8799}`));   // 8799: nothing listens there
 const ctx = await chromium.launchPersistentContext(path.join(tmp, "prof"), {
   headless: true, channel: "chromium", viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2, colorScheme: process.env.SCHEME || "dark", locale: process.env.LOC || "zh-CN",
   args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--autoplay-policy=no-user-gesture-required", "--mute-audio", `--lang=${process.env.LOC || "zh-CN"}`],
