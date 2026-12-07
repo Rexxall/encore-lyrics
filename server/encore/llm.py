@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import subprocess
+import urllib.error
 import urllib.request
 
 from . import config
@@ -76,6 +77,27 @@ def ask(prompt: str, timeout=240) -> str:
     if text.strip():
         key.write_text(text)
     return text
+
+
+def probe() -> dict:
+    """Translate one short line, uncached, to check a just-saved backend: -> {"ok": True, "sample": ...} or {"ok": False, "error": ...}."""
+    if not enabled():
+        return {"ok": False, "error": "翻译已关闭"}
+    prompt = (f"把这句歌词译成{LANG_NAMES.get(config.TARGET_LANG, config.TARGET_LANG)}，只输出译文：\n"
+              "I can see the city lights from here")
+    try:
+        text = {"gemini": _gemini, "openai": _openai, "agy": _agy}[config.LLM_BACKEND](prompt, 25)
+    except urllib.error.HTTPError as e:
+        why = {401: "key 不对", 403: "key 没有权限", 404: "地址或模型名不对", 429: "额度用完或请求太频繁"}.get(e.code, f"HTTP {e.code}")
+        return {"ok": False, "error": why}
+    except urllib.error.URLError as e:
+        return {"ok": False, "error": "连不上这个地址" if "refused" in str(e.reason).lower() else f"连不上：{e.reason}"[:120]}
+    except TimeoutError:
+        return {"ok": False, "error": "25 秒没有回应"}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:120]}
+    text = text.strip().splitlines()[0].strip() if text.strip() else ""
+    return {"ok": bool(text), "sample": text[:80]} if text else {"ok": False, "error": "模型没有返回内容"}
 
 
 def _json(text: str):

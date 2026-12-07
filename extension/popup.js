@@ -299,11 +299,14 @@ $("#trsave").addEventListener("click", async () => {
     Object.assign(set, { ENCORE_LLM: "openai", ENCORE_OPENAI_BASE_URL: "http://127.0.0.1:11434/v1", ENCORE_OPENAI_MODEL: $("#lmodel").value, ENCORE_OPENAI_API_KEY: "" });
   }
   $("#trsave").disabled = true;
-  const r = await chrome.runtime.sendMessage({ type: "settings", set });
+  if (b !== "off") say(T("保存并试译一句…"), "");
+  const r = await chrome.runtime.sendMessage({ type: "settings", set: { ...set, test: "1" } });
   $("#trsave").disabled = false;
   if (!r || r.error || r.state === "offline") return say(T("没保存上：{0}", r?.error || T("本机服务没响应")), "bad");
   trS = r;
-  say(T("已保存，之后对时的视频生效"), "ok");
+  if (r.test && !r.test.ok) say(T("已保存，但试译失败：{0}", T.server(r.test.error)), "bad");
+  else if (r.test) say(T("试译成功：{0}", r.test.sample), "ok");
+  else say(T("已保存，之后对时的视频生效"), "ok");
   $("#gkey").value = ""; $("#okey").value = "";
   paintServer();
 });

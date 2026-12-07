@@ -13,7 +13,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import cleanup, config, media, netease, pipeline, schedule
+from . import cleanup, config, llm, media, netease, pipeline, schedule
 from .config import CACHE, HOST, PORT, SOURCES
 
 VID = re.compile(r"^(?:[A-Za-z0-9_-]{11}|BV[0-9A-Za-z]{10}(?:_p\d{1,3})?)$")  # YouTube id, or Bilibili BV + part
@@ -295,6 +295,8 @@ class H(BaseHTTPRequestHandler):
                     config.save({k: v for k, v in body.items() if k in config.EDITABLE and isinstance(v, str)})
                 except Exception as e:
                     return self._send(400, {"error": str(e)[:200]})
+                if body.get("test") and config.LLM_BACKEND != "off":  # try one line right away, so a typo shows now
+                    return self._send(200, {**settings(), "test": llm.probe()})
             else:
                 config.load_llm()  # notices an Ollama started since the last look
             return self._send(200, settings())

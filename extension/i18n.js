@@ -7,6 +7,9 @@
     // popup
     "打开一个 YouTube 或 B 站视频": "Open a YouTube or Bilibili video",
     "免装模式": "No-server mode",
+    "保存并试译一句…": "Saving, translating one line to test…",
+    "已保存，但试译失败：{0}": "Saved, but the test translation failed: {0}",
+    "试译成功：{0}": "Test translation: {0}",
     "官方 MV 和录音室版直接出歌词": "Official videos and studio uploads get lyrics right away",
     "现场版 + 翻译": "Live + translation",
     "复制安装命令": "Copy command",
@@ -157,6 +160,9 @@
     "夜里": "at night", "电脑空闲": "computer idle", "等到夜里 1 点": "waiting for 1 a.m.",
     "等电脑空闲 10 分钟": "waiting for 10 idle minutes", "等夜里或电脑空闲": "waiting for night or idle time",
     "QQ 音乐": "QQ Music", "网易云": "NetEase",
+    "翻译已关闭": "translation is off", "key 不对": "wrong key", "key 没有权限": "the key has no access",
+    "地址或模型名不对": "wrong address or model name", "额度用完或请求太频繁": "quota used up or too many requests",
+    "连不上这个地址": "nothing answers at that address", "25 秒没有回应": "no answer in 25 s", "模型没有返回内容": "the model returned nothing",
     "YouTube 暂时拦了下载，过几分钟再点“重新对时”": "YouTube is blocking downloads for now; try Align again in a few minutes",
   };
   const PATTERNS = [
