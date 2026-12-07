@@ -358,7 +358,8 @@ def run(job: Job):
     def model_stage(got, total, secs):  # e.g. "第一次使用：下载听写模型 0.4 / 1.6 GB · 2 分钟"
         size = f"{got / 1e9:.1f} / {total / 1e9:.1f} GB" if total else f"{got / 1e9:.1f} GB"
         job.update(stage=f"第一次使用：下载听写模型 {size} · {int(secs // 60)} 分钟", progress=0.07 + (0.01 * got / total if total else 0))
-    asr.ensure_model(model_stage)
+    if not all((vdir(vid) / f"asr3_{int(a):06d}_{int(b):06d}_{wl or 'auto'}.json").exists() for a, b in chunks):
+        asr.ensure_model(model_stage)   # only when something is left to transcribe
     for k, (a, b) in enumerate(chunks):
         _checkpoint(job)
         job.update(stage=f"听写 {int(a // 60)}–{int(min(b, dur) // 60)} 分", progress=0.08 + 0.85 * k / len(chunks))
