@@ -15,6 +15,66 @@ def load(wav: str) -> np.ndarray:
     return load_audio(wav)
 
 
+# ---- first run: the Whisper weights (0.5–1.6 GB) download once; say how far it got instead of looking stuck ----
+_SIZE = {"mlx-community/whisper-large-v3-turbo": 1.62e9, "mlx-community/whisper-large-v3-turbo-q4": 0.46e9}
+
+
+def _repo_dir():
+    from huggingface_hub import constants
+    from pathlib import Path
+    return Path(constants.HF_HUB_CACHE) / ("models--" + WHISPER_MODEL.replace("/", "--"))
+
+
+def model_ready() -> bool:
+    """True when the weights are already on disk (or the model is a local folder)."""
+    if "/" not in WHISPER_MODEL or WHISPER_MODEL.startswith(("/", ".", "~")):
+        return True
+    snaps = _repo_dir() / "snapshots"
+    return snaps.is_dir() and any(f.suffix in (".safetensors", ".npz") for f in snaps.rglob("*"))
+
+
+def ensure_model(report):
+    """Download the weights before the first chunk, calling report(done_bytes, total_bytes or 0, seconds) every second.
+    The byte count is a best effort (some downloaders write in big bursts), so the elapsed time goes along with it."""
+    if model_ready():
+        return
+    import threading
+    from huggingface_hub import snapshot_download
+    err, done = [], threading.Event()
+
+    def get():
+        try:
+            snapshot_download(WHISPER_MODEL)
+        except Exception as e:  # mlx_whisper will try again and raise the real error
+            err.append(e)
+        finally:
+            done.set()
+
+    import os
+    from pathlib import Path
+    from huggingface_hub import constants
+    # newer huggingface_hub writes through its xet chunk cache first, so count growth there and in the repo folder
+    places = [_repo_dir(), Path(getattr(constants, "HF_XET_CACHE", "") or Path(constants.HF_HOME) / "xet")]
+
+    def size():
+        n = 0
+        for p in places:
+            for root, _, files in os.walk(p):
+                for f in files:
+                    try:
+                        n += os.lstat(os.path.join(root, f)).st_size
+                    except OSError:
+                        pass
+        return n
+
+    import time
+    base, t0 = size(), time.monotonic()
+    threading.Thread(target=get, daemon=True).start()
+    total = _SIZE.get(WHISPER_MODEL, 0)
+    while not done.wait(1.0):
+        report(min(max(0, size() - base), total or 1e12), total, time.monotonic() - t0)
+
+
 FIRST = 75.0  # a short first piece so the first lines appear quickly
 
 

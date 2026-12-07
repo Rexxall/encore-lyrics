@@ -167,6 +167,7 @@
   };
   const PATTERNS = [
     [/^听写 (\d+)–(\d+) 分$/, "Transcribing minutes $1–$2"],
+    [/^第一次使用：下载听写模型 (.+) · (\d+) 分钟$/, "First run: downloading the speech model $1 · $2 min"],
     [/^排队中 · 前面还有 (\d+) 个$/, "Queued · $1 ahead"],
     [/^yt-dlp 取不到视频信息：/, "yt-dlp can't read the video: "],
     [/^下载音频失败：/, "Audio download failed: "],
