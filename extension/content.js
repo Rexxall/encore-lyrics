@@ -89,12 +89,15 @@
   .line.out { opacity: 0; transform: translateY(.25em); }
   .tr, .orig { color: #fff; text-wrap: balance; word-break: auto-phrase; overflow-wrap: anywhere; max-width: 100%;
     text-shadow: 0 0 2px rgba(0,0,0,.85), 0 1px 3px rgba(0,0,0,.7), 0 0 14px rgba(0,0,0,.45); }
-  .orig { font-size: calc(clamp(12.5px, 2.9cqw, 44px) * var(--k, 1) * var(--u, 1)); font-weight: 600; letter-spacing: .01em; line-height: 1.25; }
-  .tr { font-size: calc(clamp(10.5px, 1.95cqw, 29px) * var(--u, 1)); font-weight: 500; opacity: .86; line-height: 1.3; }
+  .orig { font-size: max(11px, calc(clamp(12.5px, 2.9cqw, 44px) * var(--k, 1) * var(--u, 1))); font-weight: 600; letter-spacing: .01em; line-height: 1.25; }
+  /* the translation shrinks with a long original (less), so it never ends up larger than the line it translates;
+     colour instead of opacity keeps the dark shadow at full strength on bright stages */
+  .tr { font-size: max(10px, calc(clamp(10.5px, 1.95cqw, 29px) * max(.72, var(--k, 1)) * var(--u, 1))); font-weight: 500; color: rgba(255,255,255,.88); line-height: 1.3; }
+  .orig:lang(ja) { font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "PingFang SC", sans-serif; }
   .ph { white-space: nowrap; }
   .orig.has-ruby { line-height: 1.75; }
   rt { font-size: .5em; font-weight: 500; opacity: .88; letter-spacing: 0; text-align: center; }
-  .solo .orig { font-size: calc(clamp(12.5px, 2.9cqw, 44px) * var(--k, 1) * var(--u, 1)); }
+  .solo .orig { font-size: max(11px, calc(clamp(12.5px, 2.9cqw, 44px) * var(--k, 1) * var(--u, 1))); }
   .song { display: flex; align-items: center; gap: .55em; font-size: clamp(11px, 1.25cqw, 17px); font-weight: 600;
     letter-spacing: .04em; color: ${ACCENT}; text-shadow: 0 0 2px rgba(0,0,0,.9), 0 1px 6px rgba(0,0,0,.6);
     opacity: 0; transition: opacity .4s ease; }
@@ -149,7 +152,9 @@
   const sideUsable = () => SITE.sideUsable();
   const zhOnly = () => {
     const c = S.data?.cues || [];
-    return c.length > 0 && !c.some((x) => x.tr) && !c.some((x) => x.ruby) && /[\u4e00-\u9fff]/.test(c[0].text || "");
+    // kanji alone is not Chinese: Japanese lines without readings (no-server mode) carry kana
+    return c.length > 0 && !c.some((x) => x.tr) && !c.some((x) => x.ruby) && /[\u4e00-\u9fff]/.test(c[0].text || "")
+      && !c.some((x) => /[ぁ-ヿ]/.test(x.text || ""));
   };
   function mode() {
     let m = S.mode;
@@ -182,6 +187,7 @@
   ::selection { background: ${ACCENT}55; }
   .card { background: var(--card); color: var(--fg); border-radius: 12px; overflow: hidden;
     font-family: -apple-system, "PingFang SC", "Hiragino Sans", "Roboto", sans-serif; }
+  [lang="ja"] { font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "PingFang SC", sans-serif; }
   header { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 14px; }
   .mark { width: 20px; height: 13px; flex: none; border-radius: 2.5px; background: ${ACCENT};
     -webkit-mask: radial-gradient(circle at 0 50%, transparent 2.2px, #000 2.7px) left/51% 100% no-repeat,
@@ -275,7 +281,7 @@
         const s = d.songs[c.song];
         if (s) html += `<div class="sg">${esc(s.track)}<em>${esc(s.artist)} · ${fmt(s.t0)}</em></div>`;
       }
-      const main = c.ruby && S.kana ? `<div class="a has-ruby" lang="ja">${rubyHtml(c.ruby)}</div>` : `<div class="a">${esc(c.text)}</div>`;
+      const main = c.ruby && S.kana ? `<div class="a has-ruby" lang="ja">${rubyHtml(c.ruby)}</div>` : `<div class="a"${/[ぁ-ヿ]/.test(c.text) ? ' lang="ja"' : ""}>${esc(c.text)}</div>`;
       html += `<div class="ln" role="button" tabindex="0" data-i="${i}" data-t="${c.t}">${main}${c.tr && S.showTr ? `<div class="b">${esc(c.tr)}</div>` : ""}</div>`;
     });
     side.list.innerHTML = html || `<div class="empty">${T(S.data?.state === "done" ? "没认出能对上的歌。<br>LRCLIB 里可能没有这首，或者现场改得太多。" : "歌词对好后会出现在这里。")}</div>`;
@@ -522,7 +528,8 @@
       const swap = () => {
         phrase(ov.tr, c ? c.tr || "" : "");
         if (c && c.ruby && S.kana) rubyInto(ov.orig, c.ruby); else phrase(ov.orig, c ? c.text : "");
-        ov.orig.style.setProperty("--k", fitScale(c ? c.text : ""));
+        ov.line.style.setProperty("--k", fitScale(c ? c.text : ""));
+        ov.orig.lang = c && /[ぁ-ヿ]/.test(c.text) ? "ja" : "";   // Japanese glyphs for kanji in Japanese lines
         ov.line.classList.toggle("solo", !!c && !c.tr);
         ov.tr.style.display = c && c.tr && S.showTr ? "" : "none";
         ov.line.classList.remove("out");
@@ -545,7 +552,8 @@
     if (pip) {  // the PiP window always shows the lyric, whatever the page's display mode
       phrase(pip.tr, c ? c.tr || "" : "");
       if (c && c.ruby && S.kana) rubyInto(pip.orig, c.ruby); else phrase(pip.orig, c ? c.text : "");
-      pip.orig.style.setProperty("--k", fitScale(c ? c.text : ""));
+      pip.line.style.setProperty("--k", fitScale(c ? c.text : ""));
+      pip.orig.lang = c && /[ぁ-ヿ]/.test(c.text) ? "ja" : "";
       pip.line.classList.toggle("solo", !!c && !c.tr);
       pip.tr.style.display = c && c.tr && S.showTr ? "" : "none";
     }
@@ -632,8 +640,9 @@
     .line{display:flex;flex-direction:column;align-items:center;gap:.18em}
     .tr,.orig{color:#fff;text-wrap:balance;overflow-wrap:anywhere;max-width:100%;
       text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.75),0 0 12px rgba(0,0,0,.5)}
-    .orig{font-size:calc(clamp(12px,3.9cqw,34px) * var(--k,1) * var(--u,1));font-weight:600;line-height:1.25}
-    .tr{font-size:calc(clamp(10px,2.7cqw,24px) * var(--u,1));font-weight:500;opacity:.88;line-height:1.3}
+    .orig{font-size:max(11px,calc(clamp(12px,3.9cqw,34px) * var(--k,1) * var(--u,1)));font-weight:600;line-height:1.25}
+    .orig:lang(ja){font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","PingFang SC",sans-serif}
+    .tr{font-size:max(10px,calc(clamp(10px,2.7cqw,24px) * max(.72,var(--k,1)) * var(--u,1)));font-weight:500;color:rgba(255,255,255,.88);line-height:1.3}
     .orig.has-ruby{line-height:1.75} rt{font-size:.5em;opacity:.88} .ph{white-space:nowrap}`;
   async function openPip() {
     if (pip && !pip.win.closed) { pip.win.close(); return; }
@@ -887,7 +896,7 @@
       S.popupExtra = { dur: v?.duration || 0, now, cue: cue && { text: cue.text, tr: cue.tr || "", ruby: cue.ruby || null, live: ci >= 0 && now < cue.e } };
     }
     if (msg.type === "state") reply({ ...S.popupExtra, next: nextUp(), nextSent: prepared.has(nextUp()), nextTitle: nextTitle(nextUp()), site: BILI ? "bili" : "yt", vid: S.vid, on: S.on, autoOn: S.autoOn, nudge: S.nudge,
-      title: S.data?.title || document.title.replace(/ - YouTube$|_哔哩哔哩_bilibili$/, ""), list: listId(), listCount: playlistIds().length, data: S.data && { state: S.data.state, stage: S.data.stage, songs: S.data.songs, n: (S.data.cues || []).length, skipped: S.data.skipped, source: S.data.source, ja: (S.data.cues || []).some((c) => /[ぁ-ヿ]/.test(c.text)), tr: (S.data.cues || []).some((c) => c.tr), position: S.data.position, progress: S.data.progress } });
+      title: S.data?.title || document.title.replace(/ - YouTube$|_哔哩哔哩_bilibili$/, ""), list: listId(), listCount: playlistIds().length, data: S.data && { state: S.data.state, stage: S.data.stage, songs: S.data.songs, n: (S.data.cues || []).length, skipped: S.data.skipped, source: S.data.source, ja: (S.data.cues || []).some((c) => c.ruby), tr: (S.data.cues || []).some((c) => c.tr), position: S.data.position, progress: S.data.progress } });
   });
   document.addEventListener("yt-navigate-finish", onNavigate);
   let neTick = 0;
