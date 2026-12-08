@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.3.1
+
+- Japanese songs without readings are no longer taken for Chinese in no-server mode, so their lyrics stay on the picture instead of moving to the side panel
+- Long lines: the translation now shrinks along with the original, both have a minimum size, and Japanese lines use Japanese glyphs (Hiragino)
+- Translation settings translate one line right after saving and say what is wrong (wrong key, wrong address or model, nothing answering, quota, timeout)
+- Whole concerts (6 songs or more) get a scrollable setlist under the timeline: number, title, start time, current song highlighted, click to jump
+- The first run shows the Whisper model download as its own step, with size and minutes, instead of looking stuck
+- On a Mac, shortcuts read ⌥ and ⇧ instead of Alt and Shift
+- README: badges and the two ways to use Encore at the top
+
+## 0.3.0
+
+- No-server mode: with only the extension loaded, official music videos and studio uploads get synced lyrics from LRCLIB in about a second
+- The popup explains no-server mode with a ticket and copies the install command for live videos and translation
+- Changing the translation address without a new key clears the old key; translations are cached per target language
+- Times over an hour show as H:MM:SS; `install.sh` finds Homebrew, checks the port, and lists what `--remove` leaves behind
