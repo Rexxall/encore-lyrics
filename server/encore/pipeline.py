@@ -110,7 +110,8 @@ def _fetch_song(c, pool, tried):
             try:
                 recs += src(c["artist"], c["track"])
                 break
-            except Exception:
+            except Exception as e:
+                print(f"[lyrics] {getattr(src, '__module__', src)} failed for {c['artist']} - {c['track']}: {e}", flush=True)
                 continue
     recs = [r for r in recs if all(r["id"] not in s["ids"] for s in pool)]
     if recs:

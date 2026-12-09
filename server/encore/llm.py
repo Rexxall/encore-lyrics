@@ -11,10 +11,10 @@ import urllib.error
 import urllib.request
 
 from . import config
-from .config import CACHE
+from .config import CACHE, cdir
 
-_DIR = CACHE / "llm"
-_DIR.mkdir(parents=True, exist_ok=True)
+def _dir():
+    return cdir("llm")
 
 
 def enabled() -> bool:
@@ -56,7 +56,7 @@ def _agy(prompt, timeout):
     cmd = [config.AGY_CMD, "--output-format", "json", "--disable-slash-commands", "-p", prompt]
     if config.AGY_MODEL:
         cmd[1:1] = ["--model", config.AGY_MODEL]
-    out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(_DIR))
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(_dir()))
     if out.returncode:
         raise RuntimeError("agy failed: " + (out.stderr or out.stdout)[-200:])
     d = json.loads(out.stdout)
@@ -70,7 +70,7 @@ def ask(prompt: str, timeout=240) -> str:
     """Raises if the backend is off or the call fails; successful answers are cached on disk."""
     if not enabled():
         raise RuntimeError("translation backend is off")
-    key = _DIR / (hashlib.sha1((config.LLM_BACKEND + _model() + prompt).encode()).hexdigest() + ".txt")
+    key = _dir() / (hashlib.sha1((config.LLM_BACKEND + _model() + prompt).encode()).hexdigest() + ".txt")
     if key.exists():
         return key.read_text()
     text = {"gemini": _gemini, "openai": _openai, "agy": _agy}[config.LLM_BACKEND](prompt, timeout)

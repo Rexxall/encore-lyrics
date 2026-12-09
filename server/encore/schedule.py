@@ -28,6 +28,7 @@ def get():
 def set_mode(m):
     if m not in MODES:
         raise ValueError(m)
+    FILE.parent.mkdir(parents=True, exist_ok=True)
     FILE.write_text(json.dumps({"mode": m, "set_at": time.time()}))
 
 

@@ -33,6 +33,7 @@ def _redo_ids():
 
 
 def _set_redo(ids):
+    REDO_FILE.parent.mkdir(parents=True, exist_ok=True)
     REDO_FILE.write_text(json.dumps(sorted(ids)))
 
 
@@ -205,6 +206,7 @@ def add_batch(ids, force=False):
     force: redo them even if a result exists (e.g. after an aligner improvement)."""
     known = _batch_ids()
     known += [v for v in ids if VID.match(v) and v not in known]
+    BATCH_FILE.parent.mkdir(parents=True, exist_ok=True)
     BATCH_FILE.write_text(json.dumps(known))
     redo = _redo_ids()  # survives restarts until each one is redone
     if force:

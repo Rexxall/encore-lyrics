@@ -58,7 +58,7 @@ def _ram_gb() -> float:
 # the 4-bit build of the same model is a quarter of the size
 WHISPER_MODEL = os.environ.get("ENCORE_WHISPER") or (
     "mlx-community/whisper-large-v3-turbo-q4" if _ram_gb() <= 8.5 else "mlx-community/whisper-large-v3-turbo")
-CHUNK_SEC = 240          # transcribe in 4-minute pieces so long concerts show lyrics early
+CHUNK_SEC = 90           # 90-second pieces: lyrics fill in while the song plays, even on a busy Mac
 USER_AGENT = "encore-lyrics/0.2 (local lyrics aligner)"
 
 # ---- translation / song identification backend ----
@@ -141,6 +141,13 @@ def save(changes: dict):
 SOURCES = {s.strip().lower() for s in os.environ.get("ENCORE_SOURCES", "lrclib").split(",") if s.strip()}
 
 CACHE.mkdir(parents=True, exist_ok=True)
+
+
+def cdir(name: str) -> Path:
+    """A cache folder, made again if something emptied ~/Library/Caches while the server runs."""
+    d = CACHE / name
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
 def vdir(video_id: str) -> Path:

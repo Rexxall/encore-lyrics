@@ -8,12 +8,12 @@ import json
 import threading
 import time
 
-from .config import CACHE
+from .config import CACHE, cdir
 from .lrclib import parse_synced
 from .text import _cc, lang_of, norm
 
-_DIR = CACHE / "netease"
-_DIR.mkdir(parents=True, exist_ok=True)
+def _dir():
+    return cdir("netease")
 _pending: dict[str, dict] = {}       # key -> {"q": query, "at": time}
 _done: dict[str, threading.Event] = {}
 _lock = threading.Lock()
@@ -37,7 +37,7 @@ def pending():
 
 
 def fulfil(key, data):
-    (_DIR / f"{key}.json").write_text(json.dumps(data, ensure_ascii=False))
+    (_dir() / f"{key}.json").write_text(json.dumps(data, ensure_ascii=False))
     with _lock:
         _pending.pop(key, None)
         ev = _done.pop(key, None)
@@ -47,7 +47,7 @@ def fulfil(key, data):
 
 def _fetch(q, wait):
     k = _key(q)
-    f = _DIR / f"{k}.json"
+    f = _dir() / f"{k}.json"
     if f.exists():
         return json.loads(f.read_text())
     if time.time() - last_seen > 180:  # no browser has checked in recently: don't stall the pipeline

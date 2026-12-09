@@ -7,17 +7,17 @@ import json
 import urllib.parse
 import urllib.request
 
-from .config import CACHE
+from .config import CACHE, cdir
 from .lrclib import parse_synced
 from .text import _cc, lang_of, norm
 
-_DIR = CACHE / "qqmusic"
-_DIR.mkdir(parents=True, exist_ok=True)
+def _dir():
+    return cdir("qqmusic")
 _H = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Referer": "https://y.qq.com/"}
 
 
 def _cached(key, fetch):
-    p = _DIR / (hashlib.sha1(key.encode()).hexdigest() + ".json")
+    p = _dir() / (hashlib.sha1(key.encode()).hexdigest() + ".json")
     if p.exists():
         return json.loads(p.read_text())
     data = fetch()

@@ -7,17 +7,17 @@ import urllib.request
 
 from rapidfuzz import fuzz
 
-from .config import CACHE, USER_AGENT
+from .config import CACHE, cdir, USER_AGENT
 from .text import _cc, lang_of, norm
 
-_DIR = CACHE / "lrclib"
-_DIR.mkdir(parents=True, exist_ok=True)
+def _dir():
+    return cdir("lrclib")
 
 
 def _get(path: str, params: dict):
     q = urllib.parse.urlencode({k: v for k, v in params.items() if v not in (None, "")})
     url = f"https://lrclib.net{path}?{q}"
-    key = _DIR / (hashlib.sha1(url.encode()).hexdigest() + ".json")
+    key = _dir() / (hashlib.sha1(url.encode()).hexdigest() + ".json")
     if key.exists():
         return json.loads(key.read_text())
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
