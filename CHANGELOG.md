@@ -7,6 +7,8 @@
 - Translation settings translate one line right after saving and say what is wrong (wrong key, wrong address or model, nothing answering, quota, timeout)
 - Whole concerts (6 songs or more) get a scrollable setlist under the timeline: number, title, start time, current song highlighted, click to jump
 - The first run shows the Whisper model download as its own step, with size and minutes, instead of looking stuck
+- Live videos fill in lyrics every 90 seconds while the song plays, instead of all at once after a long wait
+- If macOS or a cleaner empties `~/Library/Caches`, the server keeps finding lyrics and translating (it used to find nothing until restarted)
 - On a Mac, shortcuts read ⌥ and ⇧ instead of Alt and Shift
 - README: badges and the two ways to use Encore at the top
 
