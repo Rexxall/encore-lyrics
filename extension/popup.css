@@ -105,6 +105,10 @@ footer { display: flex; align-items: center; gap: 12px; color: var(--mut); font-
 .keysbtn { font-size: 11px; color: var(--mut); }
 .keysbtn:hover, .keysbtn[aria-expanded="true"] { color: var(--fg); }
 .sig { font: italic 600 13px/1 "Snell Roundhand", "Didot", serif; opacity: .45; }
+/* Rex mark: the 16-unit small cut at the old R.'s size; ink follows the text, right eye red */
+.sig .rx { display: block; width: 1em; height: 1em; fill: currentColor; }
+.sig .rx-a { fill: #c8291c; }
+@media (prefers-color-scheme: dark) { .sig .rx-a { fill: #e0483a; } }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: -4px 2px 0; align-items: center; font-size: 11px; color: var(--mut); }
 .keys dt { white-space: nowrap; } .keys dd { margin: 0; color: var(--fg); }
 kbd { display: inline-block; min-width: 17px; padding: 0 4px; margin-right: 2px; border-radius: 5px; background: var(--fill);
