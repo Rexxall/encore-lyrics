@@ -100,7 +100,7 @@ YouTube / Bilibili page ── extension (draws only) ── service worker ─�
 - The server listens on `127.0.0.1` only and rejects requests from web pages; only the extension and local tools can call it.
 - No cookies and no login: yt-dlp fetches public videos only. Audio is deleted as soon as it has been transcribed.
 - What leaves your Mac: LRCLIB searches (artist + title; in no-server mode the browser searches with the video title), and, only if you configure a translation backend, the lyrics to translate and transcript text for song identification. With Ollama, nothing leaves.
-- Cache: `~/Library/Caches/encore-lyrics`. Lyrics results and fingerprints are kept (a few KB per video); transcripts are dropped after 60 days unused or when the cache passes 300 MB.
+- Cache: `~/Library/Application Support/encore-lyrics`. Lyrics results and fingerprints are kept (a few KB per video); transcripts are dropped after 60 days unused or when the cache passes 300 MB.
 
 ## Settings
 

@@ -24,7 +24,7 @@ case ${1:-} in
     launchctl bootout gui/$UID $PLIST 2>/dev/null || true
     rm -f $PLIST
     say "removed $LABEL. Kept, delete by hand if you want them gone:"
-    print -l "  config and API keys: $CONF" "  cache and lyrics results: ~/Library/Caches/encore-lyrics" \
+    print -l "  config and API keys: $CONF" "  cache and lyrics results: ~/Library/Application Support/encore-lyrics" \
       "  Whisper model (~1.6 GB): ~/.cache/huggingface/hub/models--mlx-community--whisper-* and, with newer" \
       "    huggingface_hub, the big file it links to under ~/.cache/huggingface/hub/blobs/" "  log: $LOG" \
       "  the extension: remove it on chrome://extensions"

@@ -44,7 +44,16 @@ _load_config_file()
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("ENCORE_PORT", "8796"))
-CACHE = Path(os.environ.get("ENCORE_CACHE", Path.home() / "Library/Caches/encore-lyrics"))
+# results live in Application Support: macOS empties ~/Library/Caches when the disk runs low,
+# which made every video already done start over
+_OLD_CACHE = Path.home() / "Library/Caches/encore-lyrics"
+CACHE = Path(os.environ.get("ENCORE_CACHE", Path.home() / "Library/Application Support/encore-lyrics"))
+if "ENCORE_CACHE" not in os.environ and _OLD_CACHE.is_dir() and not CACHE.exists():
+    try:
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        _OLD_CACHE.rename(CACHE)
+    except OSError:
+        pass
 
 
 def _ram_gb() -> float:
@@ -144,7 +153,7 @@ CACHE.mkdir(parents=True, exist_ok=True)
 
 
 def cdir(name: str) -> Path:
-    """A cache folder, made again if something emptied ~/Library/Caches while the server runs."""
+    """A cache folder, made again if something emptied it while the server runs."""
     d = CACHE / name
     d.mkdir(parents=True, exist_ok=True)
     return d
