@@ -406,6 +406,7 @@ def main():
     srv = ThreadingHTTPServer((HOST, PORT), H)
     print(f"encore listening on http://{HOST}:{PORT}  translation={config.LLM_BACKEND}  sources={','.join(sorted(SOURCES))}",
           flush=True)
+    media.keep_ytdlp_fresh()  # an outdated yt-dlp gets throttled or refused by YouTube
     asr.prefetch_model()  # the first video should not wait 10+ minutes for the 1.6 GB of weights
     srv.serve_forever()
 

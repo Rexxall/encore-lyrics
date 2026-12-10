@@ -11,6 +11,8 @@
 - Lyrics results moved from `~/Library/Caches` to `~/Library/Application Support/encore-lyrics`: macOS empties Caches when the disk runs low, and every video already done started over (the old folder is moved over on first start)
 - The Whisper model starts downloading as soon as the server is installed, not when the first video needs it; an interrupted download no longer leaves a partial file of up to 1.6 GB behind
 - Not enough disk space or no network for the model download now says so at once, instead of sitting at 0.0 GB for minutes
+- Faster start on every video: lyrics sources, comments, YouTube captions and the audio download now run side by side; captions come straight from the video info instead of a second round of YouTube's checks
+- Encore keeps its own yt-dlp and updates it daily: when YouTube changes its player an old yt-dlp is throttled or refused (403), which made videos slow or fail
 - `install.sh` tells you when the port is taken by another Encore server
 - On a Mac, shortcuts read ⌥ and ⇧ instead of Alt and Shift
 - README: badges and the two ways to use Encore at the top

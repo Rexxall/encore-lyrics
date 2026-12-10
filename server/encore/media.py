@@ -1,10 +1,70 @@
 """yt-dlp: metadata and 16 kHz mono audio. No cookies are passed; public videos only."""
 import json
+import os
 import re
+import shutil
 import subprocess
+import threading
 import time
+import urllib.request
+from pathlib import Path
 
-YTDLP = ["yt-dlp", "--js-runtimes", "node", "--no-playlist"]
+# YouTube changes its player every few weeks; an old yt-dlp then fails the JS checks and every download is
+# throttled or refused (403). Encore keeps its own copy, updated daily, and falls back to the one on PATH.
+_OWN_DIR = Path.home() / "Library/Application Support/encore-lyrics/yt-dlp"
+_OWN = _OWN_DIR / "bin" / "yt-dlp"
+_upd = {"last": 0.0, "lock": threading.Lock()}
+# the best track, not a smaller one: tried 60 kbps (12-10) and Whisper lost quiet spoken lines at the start of a song
+AUDIO_FMT = "bestaudio/best"
+
+
+def _yt():
+    return [str(_OWN) if os.access(_OWN, os.X_OK) else "yt-dlp", "--js-runtimes", "node", "--no-playlist"]
+
+
+def _uv():
+    for c in (os.environ.get("UV"), shutil.which("uv"), str(Path.home() / ".local/bin/uv"),
+              "/opt/homebrew/bin/uv", "/usr/local/bin/uv"):
+        if c and os.access(c, os.X_OK):
+            return c
+    return None
+
+
+def update_ytdlp(min_gap=3600):
+    with _upd["lock"]:
+        if time.time() - _upd["last"] < min_gap:
+            return
+        _upd["last"] = time.time()
+    uv = _uv()
+    if not uv:
+        return
+    env = {**os.environ, "UV_TOOL_DIR": str(_OWN_DIR / "tools"), "UV_TOOL_BIN_DIR": str(_OWN_DIR / "bin")}
+    try:
+        out = subprocess.run([uv, "tool", "install", "--upgrade", "--quiet", "yt-dlp[default]"],
+                             env=env, capture_output=True, text=True, timeout=600)
+        ver = subprocess.run([str(_OWN), "--version"], capture_output=True, text=True, timeout=60).stdout.strip() \
+            if os.access(_OWN, os.X_OK) else ""
+        print("yt-dlp", ver or "update failed: " + out.stderr.strip()[-200:], flush=True)
+    except Exception as e:
+        print("yt-dlp update failed:", e, flush=True)
+
+
+def keep_ytdlp_fresh():
+    def loop():
+        while True:
+            update_ytdlp(min_gap=0)
+            time.sleep(86400)
+    threading.Thread(target=loop, daemon=True).start()
+
+
+def _check(stderr: str):
+    """yt-dlp still answers when it cannot solve YouTube's checks, just slowly or with missing formats."""
+    if "challenge solving failed" in stderr or "Signature solving failed" in stderr:
+        threading.Thread(target=update_ytdlp, daemon=True).start()
+
+
+def _fresh(p: Path) -> bool:
+    return p.exists() and time.time() - p.stat().st_mtime < 4 * 3600  # YouTube media links last about 6 hours
 
 from .config import vdir
 
@@ -24,13 +84,16 @@ def info(video_id: str) -> dict:
             return d
     for wait in (0, 10, 30):  # transient "page unavailable" / bot walls
         time.sleep(wait)
-        out = subprocess.run([*YTDLP, "-J", "--skip-download", url_for(video_id)],
+        out = subprocess.run([*_yt(), "-J", "--skip-download", url_for(video_id)],
                              capture_output=True, text=True, timeout=120)
+        _check(out.stderr)
         if out.returncode == 0 or "Private video" in out.stderr or "removed" in out.stderr:
             break
     if out.returncode:
         raise RuntimeError("yt-dlp 取不到视频信息：" + out.stderr.strip().splitlines()[-1][:200])
     d = json.loads(out.stdout)
+    # the full answer (media links, caption links) lets audio and captions skip asking YouTube again
+    (vdir(video_id) / "info_full.json").write_text(out.stdout)
     keep = {k: d.get(k) for k in ("id", "title", "channel", "uploader", "description", "duration",
                                    "chapters", "track", "artist", "album", "language", "categories", "tags")}
     p.write_text(json.dumps(keep, ensure_ascii=False))
@@ -43,14 +106,20 @@ def audio(video_id: str) -> str:
     if wav.exists():
         return str(wav)
     src = d / "src.%(ext)s"
-    for wait in (0, 20, 60):  # YouTube's "confirm you're not a bot" wall is usually short-lived
+    full = d / "info_full.json"
+    # Bilibili's CDN only serves ranged requests with a referer; force chunked downloads there
+    extra = ["--http-chunk-size", "5M", "--add-header", "Referer:https://www.bilibili.com/"] \
+        if video_id.startswith("BV") else []
+    tries = [(0, ["--load-info-json", str(full)])] if _fresh(full) else []
+    tries += [(w, [url_for(video_id)]) for w in (0, 20, 60)]  # YouTube's "not a bot" wall is usually short-lived
+    for wait, target in tries:
         time.sleep(wait)
-        # Bilibili's CDN only serves ranged requests with a referer; force chunked downloads there
-        extra = ["--http-chunk-size", "5M", "--add-header", "Referer:https://www.bilibili.com/"] \
-            if video_id.startswith("BV") else []
-        out = subprocess.run([*YTDLP, *extra, "-f", "bestaudio/best", "-o", str(src), url_for(video_id)],
+        out = subprocess.run([*_yt(), *extra, "-f", AUDIO_FMT, "-o", str(src), *target],
                              capture_output=True, text=True, timeout=1800)
-        if out.returncode == 0 or "not a bot" not in out.stderr:
+        _check(out.stderr)
+        if out.returncode == 0:
+            break
+        if target[0] != "--load-info-json" and "not a bot" not in out.stderr:
             break
     if out.returncode:
         if "not a bot" in out.stderr:
@@ -103,11 +172,9 @@ def captions(video_id: str, lang: str | None = None):
         return json.loads(done.read_text())
     if video_id.startswith("BV"):
         return None
-    # 1) uploaded subtitles, every language ("all" without --write-auto-subs means uploaded only)
-    subprocess.run([*YTDLP, "--skip-download", "--write-subs", "--sub-langs", "all,-live_chat",
-                    "--sub-format", "json3", "-o", str(d / "sub"), url_for(video_id)],
-                   capture_output=True, text=True, timeout=120)
-    subs = {p.name.split(".")[-2]: p for p in d.glob("sub*.json3")}
+    subs = _subs_from_info(d, lang)
+    if subs is None:
+        subs = _subs_with_ytdlp(video_id, d)
     zh = [k for k in subs if _ZH.match(k)]
     if zh:
         (d / "zh_subtitles.json").write_text(json.dumps(
@@ -117,14 +184,71 @@ def captions(video_id: str, lang: str | None = None):
     segs = _json3_segments(subs[primary[0]]) if primary else []
     # 2) otherwise the automatic transcript in the original language
     if not segs:
-        subprocess.run([*YTDLP, "--skip-download", "--write-auto-subs", "--sub-langs", ".*-orig",
-                        "--sub-format", "json3", "-o", str(d / "cap"), url_for(video_id)],
-                       capture_output=True, text=True, timeout=120)
-        f = next((p for p in d.glob("cap*.json3")), None)
+        f = _auto(video_id, d)
         segs = _json3_segments(f) if f else []
     out = segs or None
     done.write_text(json.dumps(out, ensure_ascii=False))
     return out
+
+
+def _get(url: str, path: Path):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            body = r.read()
+        if body.lstrip().startswith(b"{"):
+            path.write_bytes(body)
+            return path
+    except Exception:
+        pass
+    return None
+
+
+def _json3_url(tracks):
+    return next((t["url"] for t in tracks or [] if t.get("ext") == "json3" and t.get("url")), None)
+
+
+def _subs_from_info(d: Path, lang: str):
+    """Uploaded caption tracks straight from the links in the video info: no second round of YouTube's checks,
+    and only the tracks we use. None when the info is missing or a link does not work."""
+    full = d / "info_full.json"
+    if not _fresh(full):
+        return None
+    up = {k: v for k, v in (json.loads(full.read_text()).get("subtitles") or {}).items()
+          if k != "live_chat" and _json3_url(v)}
+    zh = [k for k in up if _ZH.match(k)]
+    primary = [k for k in up if k not in zh]
+    primary.sort(key=lambda k: k.split("-")[0].lower() != lang)
+    out = {}
+    for k in primary[:1] + zh[:1]:
+        if not (f := _get(_json3_url(up[k]), d / f"sub.{k}.json3")):
+            return None
+        out[k] = f
+    return out
+
+
+def _auto(video_id: str, d: Path):
+    """The automatic transcript in the original language, from the info's link, else via yt-dlp."""
+    full = d / "info_full.json"
+    if _fresh(full):
+        auto = (json.loads(full.read_text()).get("automatic_captions") or {})
+        u = _json3_url(next((v for k, v in auto.items() if k.endswith("-orig")), None))
+        if not u:
+            return None
+        if f := _get(u, d / "cap.auto.json3"):
+            return f
+    subprocess.run([*_yt(), "--skip-download", "--write-auto-subs", "--sub-langs", ".*-orig",
+                    "--sub-format", "json3", "-o", str(d / "cap"), url_for(video_id)],
+                   capture_output=True, text=True, timeout=120)
+    return next((p for p in d.glob("cap*.json3")), None)
+
+
+def _subs_with_ytdlp(video_id: str, d: Path):
+    # uploaded subtitles, every language ("all" without --write-auto-subs means uploaded only)
+    subprocess.run([*_yt(), "--skip-download", "--write-subs", "--sub-langs", "all,-live_chat",
+                    "--sub-format", "json3", "-o", str(d / "sub"), url_for(video_id)],
+                   capture_output=True, text=True, timeout=120)
+    return {p.name.split(".")[-2]: p for p in d.glob("sub*.json3")}
 
 
 def zh_subtitles(video_id: str):
@@ -135,7 +259,7 @@ def zh_subtitles(video_id: str):
 def drop_audio(video_id: str):
     """Audio is only needed for transcription and the fingerprint; both are kept, the audio is not."""
     d = vdir(video_id)
-    for p in list(d.glob("audio.wav")) + list(d.glob("src.*")):
+    for p in list(d.glob("audio.wav")) + list(d.glob("src.*")) + list(d.glob("info_full.json")):
         p.unlink(missing_ok=True)
 
 
@@ -149,7 +273,7 @@ def comment_setlist(video_id: str):
     p = d / "comment_setlist.json"
     if p.exists():
         return json.loads(p.read_text())
-    out = subprocess.run([*YTDLP, "--skip-download", "--write-comments", "-J", "--extractor-args",
+    out = subprocess.run([*_yt(), "--skip-download", "--write-comments", "-J", "--extractor-args",
                           "youtube:max_comments=80,all,0,0;comment_sort=top", url_for(video_id)],
                          capture_output=True, text=True, timeout=180)
     best = []

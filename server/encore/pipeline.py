@@ -2,6 +2,7 @@
 import json
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import asr, cleanup, fingerprint, furigana, identify, llm, lrclib, media, netease, qqmusic
 from .align import build_cues, coarse_region, fine_align, word_stream
@@ -99,24 +100,67 @@ def _sources(fast=False):
     return [f for name, f in table if name in SOURCES and not (fast and name == "netease")]
 
 
-def _fetch_song(c, pool, tried):
-    key = (c["artist"].lower(), c["track"].lower())
-    if key in tried:
-        return
-    tried.add(key)
-    recs = []
-    for src in _sources():  # one slow or failing lyrics site must not sink the video
+def _lookup(c):
+    """Every enabled lyrics database at once: the slowest one (NetEase waits on the extension) sets the pace,
+    not the sum of all of them."""
+    def one(src):
         for attempt in range(2):
             try:
-                recs += src(c["artist"], c["track"])
-                break
+                return src(c["artist"], c["track"])
             except Exception as e:
-                print(f"[lyrics] {getattr(src, '__module__', src)} failed for {c['artist']} - {c['track']}: {e}", flush=True)
-                continue
+                if attempt:
+                    print(f"[lyrics] {getattr(src, '__module__', src)} failed for {c['artist']} - {c['track']}: {e}", flush=True)
+        return []
+    srcs = _sources()
+    if len(srcs) < 2:
+        return [r for f in srcs for r in one(f)]
+    with ThreadPoolExecutor(len(srcs)) as ex:
+        return [r for part in ex.map(one, srcs) for r in part]  # in table order, so the preferred source stays first
+
+
+def _add_song(c, recs, pool):
     recs = [r for r in recs if all(r["id"] not in s["ids"] for s in pool)]
     if recs:
         pool.append({**recs[0], "alts": recs, "ids": {r["id"] for r in recs}, "want_artist": c["artist"], "want_track": c["track"], "from_title": c.get("from_title", False),
                      "t0": c.get("t0"), "t1": c.get("t1"), "hint": c.get("hint")})
+
+
+def _key(c):
+    return c["artist"].lower(), c["track"].lower()
+
+
+def _fetch_song(c, pool, tried):
+    if _key(c) in tried:
+        return
+    tried.add(_key(c))
+    _add_song(c, _lookup(c), pool)
+
+
+def _lookup_all(cands, found=None):
+    """{_key(c): records} for every candidate, looked up in parallel; keys already in found are not asked again."""
+    found = {} if found is None else found
+    todo = list({_key(c): c for c in cands if _key(c) not in found}.values())
+    if todo:
+        with ThreadPoolExecutor(min(4, len(todo))) as ex:  # 4: polite to LRCLIB (about 90 requests a minute)
+            for c, recs in zip(todo, ex.map(_lookup, todo)):
+                found[_key(c)] = recs
+    return found
+
+
+def _fetch_songs(cands, pool, tried, found=None):
+    """Look up a whole candidate list in parallel, then add the songs in list order (same result as one by one).
+    Fallback candidates (artist/track swapped) are only tried when nothing else was found, as before.
+    found: lookups already done, keyed by _key(c), reused instead of asking again."""
+    main = [c for c in cands if not c.get("fallback")]
+    found = _lookup_all([c for c in main if _key(c) not in tried], found)
+    for c in main:
+        if _key(c) not in tried:
+            tried.add(_key(c))
+            _add_song(c, found.get(_key(c), []), pool)
+    for c in cands:
+        if c.get("fallback") and not pool:
+            _fetch_song(c, pool, tried)
+    return found
 
 
 def _place(pool, segments, W):
@@ -294,25 +338,47 @@ def run(job: Job):
     pool, tried = [], set()
     netease.wait_default = 75.0 if job.prefetch else 10.0  # background jobs wait for the once-a-minute pickup
     netease.interrupt = lambda: getattr(job, "cancelled", False) or (job.prefetch and should_yield())
+    # what does not depend on each other runs side by side: comments, YouTube captions, lyrics lookups
+    ex = ThreadPoolExecutor(4)
+    want_comments = dur > 480 and not identify.has_setlist(info)  # long video, no chapters/timestamps: look in the comments
+    comments = ex.submit(media.comment_setlist, vid) if want_comments else None
+    guess = info.get("language")
+    caps_guess = ex.submit(media.captions, vid, guess)  # usually the song's language; checked once the lyrics are in
+    job.update(stage="找评论里的曲目表" if want_comments else "查歌词", title=info.get("title"), duration=dur)
+    # while the comments load, look up what the title and description already name
+    found = _lookup_all([c for c in identify.candidates(info) if not c.get("fallback")]) if comments else {}
     extra = []
-    if dur > 480 and not identify.has_setlist(info):  # long video, no chapters/timestamps: look in the comments
-        job.update(stage="找评论里的曲目表")
+    if comments:
         try:
-            extra = media.comment_setlist(vid)
+            extra = comments.result()
         except Exception:
             extra = []
-    for c in identify.candidates(info, extra):
-        if not (c.get("fallback") and pool):
-            _fetch_song(c, pool, tried)
+    _fetch_songs(identify.candidates(info, extra), pool, tried, found)
     if job.auto and not is_music(info, pool):  # kept-on lyrics landed on a talk, vlog, tutorial...: leave it alone
+        ex.shutdown(wait=False)
         job.update(songs=[], cues=[], skipped="not_music", title=info.get("title"), source="skip")
         return _finish(job, vid)
     langs = {lang_of([t for _, t in s["lines"]]) for s in pool}
     wl = WHISPER_LANG.get(langs.pop()) if len(langs) == 1 else None
     job.update(stage="查 YouTube 字幕", progress=0.04, title=info.get("title"), duration=dur)
-    caps = media.captions(vid, wl or info.get("language"))
-    if (m := _studio_match(info, pool, dur)):  # official MV / audio: the lyric file's timing already fits
-        _studio_publish(job, *m, caps)
+    studio = _studio_match(info, pool, dur)  # official MV / audio: the lyric file's timing already fits
+    # anything else needs the audio (transcription, or at least the re-upload fingerprint): start fetching it now
+    audio_dl = None if studio else ex.submit(media.audio, vid)
+    lang = wl or guess
+    same = (lang or "").split("-")[0].lower() == (guess or "").split("-")[0].lower()
+    try:
+        caps = caps_guess.result() if same else media.captions(vid, lang)
+    except Exception:
+        caps = media.captions(vid, lang)
+    ex.shutdown(wait=False)
+
+    def wav():
+        try:
+            return audio_dl.result() if audio_dl else media.audio(vid)
+        except Exception:
+            return media.audio(vid)  # once more, in the foreground, so the real error reaches the job
+    if studio:
+        _studio_publish(job, *studio, caps)
         return _finish(job, vid)
     if caps and pool:
         W = word_stream(caps)
@@ -325,7 +391,7 @@ def run(job: Job):
             _publish(job, keep, caps, W, translate=True)
             _finish(job, vid)
             try:  # after the result is out: fingerprint it too, so re-uploads of this video are recognised
-                fingerprint.save(vid, lambda: asr.load(media.audio(vid)))
+                fingerprint.save(vid, lambda: asr.load(wav()))
             except Exception:
                 pass
             return
@@ -337,7 +403,7 @@ def run(job: Job):
             _checkpoint(job)
         if "a" not in loaded:
             job.update(stage="下载音频")
-            loaded["a"] = asr.load(media.audio(vid))
+            loaded["a"] = asr.load(wav())
         return loaded["a"]
 
     dur = dur or len(audio()) / asr.SR

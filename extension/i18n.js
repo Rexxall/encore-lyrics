@@ -154,7 +154,7 @@
   const SERVER = {
     "让给你正在看的视频": "Making way for the video you're watching", "出错": "Error", "排队中": "Queued",
     "看看是不是音乐…": "Checking if it's music…", "翻译中": "Translating", "读取视频信息": "Reading video info",
-    "找评论里的曲目表": "Looking for a setlist in the comments", "查 YouTube 字幕": "Checking YouTube captions",
+    "找评论里的曲目表": "Looking for a setlist in the comments", "查歌词": "Looking up lyrics", "查 YouTube 字幕": "Checking YouTube captions",
     "准备音频": "Preparing audio", "下载音频": "Downloading audio", "比对已处理过的视频": "Comparing with videos already done",
     "完成": "Done", "已暂停": "paused", "内存紧张，等它降下来": "waiting for free memory", "随时": "any time",
     "夜里": "at night", "电脑空闲": "computer idle", "等到夜里 1 点": "waiting for 1 a.m.",
