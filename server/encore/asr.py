@@ -33,46 +33,95 @@ def model_ready() -> bool:
     return snaps.is_dir() and any(f.suffix in (".safetensors", ".npz") for f in snaps.rglob("*"))
 
 
-def ensure_model(report):
-    """Download the weights before the first chunk, calling report(done_bytes, total_bytes or 0, seconds) every second.
-    The byte count is a best effort (some downloaders write in big bursts), so the elapsed time goes along with it."""
-    if model_ready():
-        return
-    import threading
-    from huggingface_hub import snapshot_download
-    err, done = [], threading.Event()
+_dl = {"thread": None, "err": None, "t0": 0.0, "base": 0}
+_dl_lock = __import__("threading").Lock()
 
-    def get():
-        try:
-            snapshot_download(WHISPER_MODEL)
-        except Exception as e:  # mlx_whisper will try again and raise the real error
-            err.append(e)
-        finally:
-            done.set()
 
-    import os
+def _places():
     from pathlib import Path
     from huggingface_hub import constants
     # newer huggingface_hub writes through its xet chunk cache first, so count growth there and in the repo folder
-    places = [_repo_dir(), Path(getattr(constants, "HF_XET_CACHE", "") or Path(constants.HF_HOME) / "xet")]
+    return [_repo_dir(), Path(getattr(constants, "HF_XET_CACHE", "") or Path(constants.HF_HOME) / "xet")]
 
-    def size():
-        n = 0
-        for p in places:
-            for root, _, files in os.walk(p):
-                for f in files:
-                    try:
-                        n += os.lstat(os.path.join(root, f)).st_size
-                    except OSError:
-                        pass
-        return n
 
+def _size():
+    import os
+    n = 0
+    for p in _places():
+        for root, _, files in os.walk(p):
+            for f in files:
+                try:
+                    n += os.lstat(os.path.join(root, f)).st_size
+                except OSError:
+                    pass
+    return n
+
+
+def _start_download():
+    """Start the weights download once; later callers (the first video, server start) share it."""
+    import shutil
+    import threading
     import time
-    base, t0 = size(), time.monotonic()
-    threading.Thread(target=get, daemon=True).start()
+    from pathlib import Path
+    from huggingface_hub import constants, snapshot_download
+    with _dl_lock:
+        t = _dl["thread"]
+        if t and t.is_alive():
+            return t
+        # huggingface_hub never resumes: a download cut off by a crash or power loss leaves a partial file
+        # (up to 1.6 GB) that nothing reuses or deletes. Old ones go; a fresh one may belong to another process.
+        blobs = _repo_dir() / "blobs"
+        for f in blobs.glob("*.incomplete") if blobs.is_dir() else []:
+            try:
+                if time.time() - f.stat().st_mtime > 1800:
+                    f.unlink()
+            except OSError:
+                pass
+        cache = Path(constants.HF_HUB_CACHE)
+        cache.mkdir(parents=True, exist_ok=True)
+        need, free = _SIZE.get(WHISPER_MODEL, 0), shutil.disk_usage(cache).free
+        if need and free < need * 1.1:
+            raise RuntimeError(f"磁盘空间不够：听写模型要 {need / 1e9:.1f} GB，这块磁盘只剩 {free / 1e9:.1f} GB")
+
+        def get():
+            try:
+                snapshot_download(WHISPER_MODEL)
+            except Exception as e:
+                _dl["err"] = e
+
+        _dl.update(err=None, t0=time.monotonic(), base=_size())
+        t = _dl["thread"] = threading.Thread(target=get, daemon=True)
+        t.start()
+        return t
+
+
+def prefetch_model():
+    """At server start: fetch the weights in the background so the first video does not wait for them."""
+    if model_ready():
+        return
+    try:
+        _start_download()
+        print(f"[asr] downloading {WHISPER_MODEL} in the background", flush=True)
+    except Exception as e:
+        print(f"[asr] model download not started: {e}", flush=True)
+
+
+def ensure_model(report):
+    """Wait for the weights before the first chunk, calling report(done_bytes, total_bytes or 0, seconds) every second.
+    The byte count is a best effort (some downloaders write in big bursts), so the elapsed time goes along with it."""
+    import time
+    if model_ready():
+        return
+    t = _start_download()
     total = _SIZE.get(WHISPER_MODEL, 0)
-    while not done.wait(1.0):
-        report(min(max(0, size() - base), total or 1e12), total, time.monotonic() - t0)
+    while t.is_alive():
+        report(min(max(0, _size() - _dl["base"]), total or 1e12), total, time.monotonic() - _dl["t0"])
+        t.join(1.0)
+    if (e := _dl["err"]) or not model_ready():
+        why = "磁盘写满了" if isinstance(e, OSError) and e.errno == 28 else "连不上 huggingface.co，检查网络" \
+            if e is not None and any(k in f"{type(e).__name__} {e}" for k in ("Connect", "Timeout", "LocalEntryNotFound", "resolve")) \
+            else str(e or "下载后找不到模型文件")[:160]
+        raise RuntimeError(f"下载听写模型失败：{why}。重新打开视频会从头再下")
 
 
 FIRST = 75.0  # a short first piece so the first lines appear quickly

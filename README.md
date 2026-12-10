@@ -44,7 +44,7 @@ The installer checks for Apple Silicon, installs the tools above, sets up the Py
 1. Turn on **Developer mode** (top right).
 2. Click **Load unpacked** and choose the `extension` folder. The installer has put its path on your clipboard: press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>G</kbd> in the file picker and paste.
 
-The first video you open downloads the Whisper model (about 1.6 GB) once.
+Right after install the server downloads the Whisper model (about 1.6 GB) once, in the background; at a typical 2 MB/s that takes about 15 minutes. A video opened before it finishes waits for it, and the overlay shows how far it got.
 
 ```bash
 ./install.sh --restart   # after editing the config

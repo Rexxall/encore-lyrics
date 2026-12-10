@@ -88,6 +88,8 @@ launchctl bootout gui/$UID $PLIST 2>/dev/null || true
 # something else already on the port would answer the health check and the extension would talk to it
 for i in {1..5}; do lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 1; done   # our old copy shutting down
 if lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then
+  curl -fs http://127.0.0.1:$PORT/v1/health 2>/dev/null | grep -q '"translation"' &&
+    die "another Encore server is already running on port $PORT (installed from a different folder or under a different ENCORE_LABEL). Remove that one first, or set ENCORE_PORT in $CONF and BASE in extension/background.js, then rerun."
   die "port $PORT is already in use by: $(lsof -nP -iTCP:$PORT -sTCP:LISTEN | awk 'NR==2{print $1" (pid "$2")"}'). Stop it, or set ENCORE_PORT in $CONF and BASE in extension/background.js, then rerun."
 fi
 launchctl bootstrap gui/$UID $PLIST
@@ -106,6 +108,7 @@ print -l "" \
   "  2. click \"Load unpacked\" and choose:  $ROOT/extension" \
   "     (the path is on your clipboard: press Cmd+Shift+G in the file picker and paste)" \
   "" \
-  "The first video downloads the Whisper model (~1.6 GB) once."
+  "The Whisper model (~1.6 GB) is downloading in the background now (about 15 minutes at 2 MB/s)." \
+  "A video opened before it finishes waits for it."
 print -n "$ROOT/extension" | pbcopy
 open -a "Google Chrome" "chrome://extensions" 2>/dev/null || true

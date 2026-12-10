@@ -9,6 +9,9 @@
 - The first run shows the Whisper model download as its own step, with size and minutes, instead of looking stuck
 - Live videos fill in lyrics every 90 seconds while the song plays, instead of all at once after a long wait
 - If macOS or a cleaner empties `~/Library/Caches`, the server keeps finding lyrics and translating (it used to find nothing until restarted)
+- The Whisper model starts downloading as soon as the server is installed, not when the first video needs it; an interrupted download no longer leaves a partial file of up to 1.6 GB behind
+- Not enough disk space or no network for the model download now says so at once, instead of sitting at 0.0 GB for minutes
+- `install.sh` tells you when the port is taken by another Encore server
 - On a Mac, shortcuts read ⌥ and ⇧ instead of Alt and Shift
 - README: badges and the two ways to use Encore at the top
 

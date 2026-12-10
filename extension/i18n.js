@@ -171,6 +171,10 @@
     [/^排队中 · 前面还有 (\d+) 个$/, "Queued · $1 ahead"],
     [/^yt-dlp 取不到视频信息：/, "yt-dlp can't read the video: "],
     [/^下载音频失败：/, "Audio download failed: "],
+    [/^磁盘空间不够：听写模型要 (.+) GB，这块磁盘只剩 (.+) GB$/, "Not enough disk space: the speech model needs $1 GB, the disk has $2 GB free"],
+    [/^下载听写模型失败：连不上 huggingface\.co，检查网络。重新打开视频会从头再下$/, "Speech model download failed: can't reach huggingface.co, check the network. Opening a video again restarts it"],
+    [/^下载听写模型失败：磁盘写满了。重新打开视频会从头再下$/, "Speech model download failed: the disk is full. Opening a video again restarts it"],
+    [/^下载听写模型失败：(.+)。重新打开视频会从头再下$/, "Speech model download failed: $1. Opening a video again restarts it"],
   ];
   const fill = (s, a) => s.replace(/\{(\d)\}/g, (_, i) => a[i] ?? "");
   // Macs call the key Option and print it ⌥; keep "Alt" elsewhere
