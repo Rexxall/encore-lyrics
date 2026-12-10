@@ -25,7 +25,8 @@ case ${1:-} in
     rm -f $PLIST
     say "removed $LABEL. Kept, delete by hand if you want them gone:"
     print -l "  config and API keys: $CONF" "  cache and lyrics results: ~/Library/Caches/encore-lyrics" \
-      "  Whisper model: ~/.cache/huggingface/hub/models--mlx-community--whisper-*" "  log: $LOG" \
+      "  Whisper model (~1.6 GB): ~/.cache/huggingface/hub/models--mlx-community--whisper-* and, with newer" \
+      "    huggingface_hub, the big file it links to under ~/.cache/huggingface/hub/blobs/" "  log: $LOG" \
       "  the extension: remove it on chrome://extensions"
     exit 0 ;;
   --restart)
