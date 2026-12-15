@@ -270,7 +270,8 @@ def precheck_music(video_id):
     for c in identify.candidates(info)[:4]:  # deciding "is this music" should not wait on NetEase
         for src in _sources(fast=True):
             try:
-                if src(c["artist"], c["track"]):
+                recs = src(c["artist"], c["track"])
+                if recs and is_music(info, [{**r, "want_artist": c["artist"]} for r in recs]):
                     return True, info
             except Exception:
                 continue
@@ -283,7 +284,22 @@ def is_music(info, pool):
         return True
     if any(_MUSIC_TAG.search(t or "") for t in (info.get("tags") or [])):
         return True
-    return bool(pool)
+    # a lyric hit only counts when it is the artist the video names, or a song as long as the video: otherwise it is
+    # a title clash ("The Dark Age - Animator vs. Animation 14" finds Axenstar's "The Dark Age")
+    dur = float(info.get("duration") or 0)
+    return any(_named_artist(s["artist"], s.get("want_artist"))
+               or (dur and s.get("duration") and abs(s["duration"] - dur) <= max(20, 0.15 * dur)) for s in pool)
+
+
+def _names(a):
+    from .text import norm
+    return {norm(x) for x in re.split(r"\s*(?:,|&|\+|/|、|\bfeat\.?|\bft\.?|\bx\b|\bwith\b)\s*", a or "", flags=re.I) if norm(x)}
+
+
+def _named_artist(a, b):
+    """Stricter than _same_artist: one whole name on each side must agree, not a fragment of a longer one."""
+    from rapidfuzz import fuzz
+    return any(fuzz.ratio(x, y) >= 85 for x in _names(a) for y in _names(b))
 
 
 _LIVEISH = re.compile(r"live|现场|現場|ライブ|演唱会|concert|acoustic|unplugged|cover|翻唱|カバー|remix|session|版\b|ver\.|version|"
