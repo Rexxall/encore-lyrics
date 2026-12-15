@@ -265,7 +265,7 @@ _MUSIC_TAG = re.compile(r"music|音乐|音樂|live|演唱会|演唱會|现场|�
 def precheck_music(video_id):
     """Fast decision for auto-started videos, run before queueing: metadata + lyric lookups only (seconds)."""
     info = media.info(video_id)
-    if "Music" in (info.get("categories") or []) or any(_MUSIC_TAG.search(t or "") for t in (info.get("tags") or [])):
+    if _meta_music(info):
         return True, info
     for c in identify.candidates(info)[:4]:  # deciding "is this music" should not wait on NetEase
         for src in _sources(fast=True):
@@ -278,11 +278,17 @@ def precheck_music(video_id):
     return False, info
 
 
+GIVE_UP_SEC = 180  # auto-started, not labelled music, no lyrics matched after this much audio: stop
+
+
+def _meta_music(info):
+    """Category 'Music' or music-ish tags (Bilibili has no category field)."""
+    return "Music" in (info.get("categories") or []) or any(_MUSIC_TAG.search(t or "") for t in (info.get("tags") or []))
+
+
 def is_music(info, pool):
-    """Category 'Music', music-ish tags (Bilibili has no category field), or a title that finds lyrics."""
-    if "Music" in (info.get("categories") or []):
-        return True
-    if any(_MUSIC_TAG.search(t or "") for t in (info.get("tags") or [])):
+    """Labelled music (_meta_music), or a title that finds lyrics by the artist it names."""
+    if _meta_music(info):
         return True
     # a lyric hit only counts when it is the artist the video names, or a song as long as the video: otherwise it is
     # a title clash ("The Dark Age - Animator vs. Animation 14" finds Axenstar's "The Dark Age")
@@ -469,6 +475,11 @@ def run(job: Job):
                 if len(pool) > before:
                     pool[-1]["hint"] = g["start"]
             keep = _place(pool, segments, W)
+        if job.auto and not keep and min(b, dur) >= GIVE_UP_SEC and not _meta_music(info):
+            # kept-on lyrics, and minutes in nothing sung matches any lyrics: a talk or cartoon whose title happens to
+            # name a song. Stop here instead of transcribing the whole thing
+            job.update(songs=[], cues=[], skipped="not_music", source="skip")
+            return _finish(job, vid)
         _publish(job, keep, segments, W, translate=False)  # show originals at once
         job.update(stage="翻译中")
         _publish(job, keep, segments, W, translate=True)
