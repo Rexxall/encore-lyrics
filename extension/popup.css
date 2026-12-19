@@ -8,41 +8,64 @@
 [hidden] { display: none !important; }
 body { margin: 0; width: 300px; background: var(--bg); color: var(--fg);
   font: 13px/1.4 -apple-system, "PingFang SC", "Hiragino Sans", sans-serif; -webkit-font-smoothing: antialiased; }
-main { padding: 16px 14px 12px; display: flex; flex-direction: column; gap: 12px; }
+main { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 9px; }
 button, select { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .link { color: var(--accent-ink); font-weight: 500; padding: 2px 0; font-size: 12px; }
 
-/* what is playing */
-.head { display: flex; flex-direction: column; gap: 1px; padding: 0 2px; }
-.kick { font-size: 11px; color: var(--mut); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.song { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em;
+/* what is playing, printed on a ticket stub: dark strip, perforated edge, two bites at the tear line */
+:root { --stub: #0e2a2a; --stub-fg: #f2f7f6; --stub-mut: #7fd9cf; --cond: "Avenir Next Condensed", "PingFang SC", "Hiragino Sans", sans-serif; }
+@media (prefers-color-scheme: dark) { :root { --stub: #0a1f1f; } }
+.stub { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 12px 16px 11px; background: var(--stub); color: var(--stub-fg);
+  border-bottom: 1.5px dashed rgba(63,214,198,.45); }
+.stub::before, .stub::after { content: ""; position: absolute; bottom: -8px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); }
+.stub::before { left: -7px; } .stub::after { right: -7px; }
+.kick { display: flex; gap: 8px; font: 500 11px/1.3 var(--cond); letter-spacing: .06em; text-transform: uppercase; color: var(--stub-mut); white-space: nowrap; }
+.kick #kick { overflow: hidden; text-overflow: ellipsis; }
+.kick .n { margin-left: auto; font-variant-numeric: tabular-nums; }
+.kick .n:empty { display: none; }
+.song { font: 700 23px/1.15 var(--cond); margin-top: 2px;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.sub { font-size: 11px; color: var(--mut); margin-top: 3px; }
+.sub { font-size: 11px; color: var(--stub-mut); margin-top: 4px; }
 .sub:empty { display: none; }
 
-/* the whole video as a strip: one block per song, the line is where playback is */
-.tl { position: relative; padding-top: 2px; }
-.blocks { position: relative; height: 40px; border-radius: 8px; background: var(--track); }
-.blocks button { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--fill);
-  box-shadow: inset 0 0 0 .5px var(--line); padding: 0 5px; display: flex; align-items: flex-end; overflow: hidden;
-  transition: background .15s ease, transform .12s ease; }
-.blocks button span { font-size: 11px; line-height: 1; padding-bottom: 5px; color: var(--mut); white-space: nowrap; }
+/* the whole video as a strip under the stage: one segment per song, the line is where playback is */
+.tl { position: relative; margin-top: -2px; }
+.blocks { position: relative; height: 14px; border-radius: 4px; }
+.blocks button { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--track); padding: 0; transition: background .15s ease; }
+.blocks button span { display: none; }
 .blocks button:hover { background: var(--line); }
-.blocks button:active { transform: scale(.97); }
-.blocks button.on { background: var(--accent); box-shadow: none; }
-.blocks button.on span { color: var(--on-accent); font-weight: 600; }
-.ph { position: absolute; top: -1px; height: 46px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--fg);
+.blocks button.past { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.blocks button.on { background: var(--accent); }
+.ph { position: absolute; top: -3px; height: 20px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--fg);
   transition: left .9s linear; pointer-events: none; }
-.axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; color: var(--mut); font-variant-numeric: tabular-nums; }
+/* one song: a plain progress line */
+.tl.solo .blocks { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--at, 0%), var(--track) var(--at, 0%)); }
+.tl.solo .blocks button { display: none; }
+.tl.solo .ph { top: -4px; height: 12px; }
+.axis { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: var(--mut); font-variant-numeric: tabular-nums; }
 
-/* current line, drawn the way the overlay will draw it */
-.pv { margin: 0; padding: 14px 12px 13px; border-radius: 12px; background: #141516; color: #fff; text-align: center;
-  display: flex; flex-direction: column; gap: 5px; min-height: 76px; justify-content: center; }
-.pv .o { font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
-.pv rt { font-size: .5em; font-weight: 500; color: rgba(255,255,255,.72); }
-.pv .t { font-size: 12px; color: rgba(255,255,255,.72); text-wrap: balance; }
-.pv.idle .o, .pv.idle .t { opacity: .55; }
+/* the stage: this video's own frame, the lyric block sits where and as large as it will on the page.
+   Drag it up or down for the position, drag its corner for the size */
+.stage { position: relative; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden; background: #141516; user-select: none; }
+.stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.6); }
+.stage img:not([src]) { display: none; }
+.ly { position: absolute; left: 50%; bottom: var(--b, 5.5%); transform: translateX(-50%); width: max-content; max-width: 88%; padding: 3px 7px;
+  border-radius: 5px; color: #fff; text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.65); cursor: grab; touch-action: none;
+  transition: bottom .22s cubic-bezier(.22,1,.36,1); }
+.ly:hover, .ly:focus-visible, .ly.drag { outline: 1.5px solid rgba(255,255,255,.85); outline-offset: 1px; background: rgba(255,255,255,.06); }
+.ly:focus-visible { outline-color: var(--accent); }
+.ly.drag { cursor: grabbing; transition: none; }
+.ly .o { font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+.ly rt { font-size: .5em; font-weight: 500; opacity: .85; }
+.ly .t { opacity: .88; line-height: 1.3; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ly.idle { opacity: .6; }
+.hd { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; border-radius: 3px; background: #fff;
+  box-shadow: 0 0 0 1.5px rgba(0,0,0,.35); cursor: nwse-resize; opacity: 0; transition: opacity .15s ease; }
+.ly:hover .hd, .ly:focus-visible .hd, .ly.drag .hd { opacity: 1; }
+.badge { position: absolute; left: 7px; top: 7px; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.6); color: #fff;
+  font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.stage .guide { position: absolute; left: 7px; right: 7px; border-top: 1px dashed rgba(255,255,255,.4); pointer-events: none; }
 
 .cta { display: flex; flex-direction: column; gap: 8px; }
 .primary { padding: 9px 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 600;
@@ -55,7 +78,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 /* settings as tiles: icon on top, current value below */
 /* as many equal columns as there are visible tiles (kana and translation come and go) */
 .tiles { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
-.tile { height: 50px; border-radius: 11px; background: var(--fill); display: flex; flex-direction: column;
+.tile { height: 46px; border-radius: 11px; background: var(--fill); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 3px; transition: background .15s ease, transform .12s ease; }
 .tile b { font-size: 15px; line-height: 18px; font-weight: 600; }
 .tile span { font-size: 11px; color: var(--mut); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -113,23 +136,14 @@ footer { display: flex; align-items: center; gap: 12px; color: var(--mut); font-
 .keys dt { white-space: nowrap; } .keys dd { margin: 0; color: var(--fg); }
 kbd { display: inline-block; min-width: 17px; padding: 0 4px; margin-right: 2px; border-radius: 5px; background: var(--fill);
   box-shadow: inset 0 -1px 0 var(--line); font: 10px/16px -apple-system, sans-serif; text-align: center; color: var(--fg); }
-body.novideo .tiles ~ .acts, body.novideo #t-nudge, body.novideo .step { display: none !important; }
+body.novideo .stage, body.novideo .tiles ~ .acts, body.novideo #t-nudge, body.novideo .step { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-@media (prefers-color-scheme: dark) { .pv { background: #111213; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.1); } }
 
-/* size: a slider between a small and a large A, the preview above follows */
-.size { display: flex; align-items: center; gap: 10px; padding: 0 4px; margin-top: -4px; }
-.size span { flex: none; color: var(--mut); font-weight: 600; line-height: 1; }
-.size .a1 { font-size: 11px; } .size .a2 { font-size: 17px; }
-.size input { flex: 1; appearance: none; height: 22px; margin: 0; background: none; cursor: pointer; }
-.size input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--p, 38%), var(--track) var(--p, 38%)); }
-.size input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.06); transition: transform .12s ease; }
-.size input:active::-webkit-slider-thumb { transform: scale(1.12); }
-.size input:focus-visible { outline: none; }
-.size input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
-body.novideo .size { display: none; }
+/* whole concerts: what is not used every time folds behind "设置" */
+#more { display: none; }
+body.concert #more { display: flex; }
+body.concert:not(.more-open) #nextRow, body.concert:not(.more-open) #trrow, body.concert:not(.more-open) #trp,
+body.concert:not(.more-open) .batch { display: none !important; }
 
 /* next-up status under its switch */
 .sw .lbl { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; min-width: 0; }
@@ -180,13 +194,12 @@ body.novideo .size { display: none; }
 html[lang="en"] .tk { --stub: 128px; }
 
 /* whole concerts: the strip gets too thin to read, so the songs are also listed (number, title, start) */
-.setlist { list-style: none; margin: -4px 0 0; padding: 4px; max-height: 196px; overflow-y: auto; border-radius: 12px;
+.setlist { list-style: none; margin: -4px 0 0; padding: 4px; max-height: 80px; scrollbar-width: thin; overflow-y: auto; border-radius: 12px;
   background: var(--fill); overscroll-behavior: contain; }
 .setlist button { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: baseline; width: 100%;
-  padding: 6px 8px; border-radius: 8px; text-align: left; font-size: 12px; }
+  padding: 4px 8px; border-radius: 7px; text-align: left; font-size: 12px; }
 .setlist button:hover { background: var(--line); }
 .setlist .n, .setlist time { color: var(--mut); font-variant-numeric: tabular-nums; font-size: 11px; }
 .setlist .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.setlist button.on { background: var(--accent); color: var(--on-accent); }
-.setlist button.on .n, .setlist button.on time { color: var(--on-accent); }
-.tl.dense .blocks button span { display: none; }
+.setlist button.on { color: var(--accent-ink); font-weight: 600; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.setlist button.on .n, .setlist button.on time { color: var(--accent-ink); }

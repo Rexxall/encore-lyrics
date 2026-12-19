@@ -12,24 +12,15 @@ let tabId = null, P = { ...DEF }, last = null, blocksSig = "", health = null;
 const send = (m) => (tabId ? chrome.tabs.sendMessage(tabId, m).catch(() => null) : Promise.resolve(null));
 
 const nearest = (k, v) => CYCLE[k].find((b) => b[0] === v) || CYCLE[k][0];
-// size slider: the preview follows while dragging, the page gets the value (storage write) as it moves
-const paintRange = () => { const r = $("#size"); r.style.setProperty("--p", `${((r.value - r.min) / (r.max - r.min)) * 100}%`); };
-$("#size").addEventListener("input", (e) => {
-  P.size = +e.target.value; paintRange();
-  if (last) paintPreview(last);
-  chrome.storage.local.set({ size: P.size });
-});
-$("#size").addEventListener("dblclick", () => { chrome.storage.local.set({ size: 1 }); paintPrefs(); });
 async function paintPrefs() {
   P = { ...DEF, ...(await chrome.storage.local.get([...Object.keys(DEF), "autoOn", "nextUp"])) };
   for (const k of Object.keys(CYCLE)) {
     const [, icon, label] = nearest(k, P[k]);
     const t = $(`[data-cycle="${k}"]`);
+    if (!t) continue;
     t.querySelector("b").textContent = icon; t.querySelector("span").textContent = label;
     t.classList.toggle("alt", P[k] !== DEF[k]);
   }
-  if (document.activeElement !== $("#size")) $("#size").value = P.size;
-  paintRange();
   $$("[data-flip]").forEach((t) => t.setAttribute("aria-pressed", String(P[t.dataset.flip] !== "off")));
   $("#autoOn").checked = !!P.autoOn;
   $("#nextUp").checked = P.nextUp !== "off";
@@ -69,21 +60,79 @@ $("#t-nudge").addEventListener("click", () => {
 $$("[data-nudge]").forEach((b) => b.addEventListener("click", async () => { const r = await send({ type: "nudge", delta: +b.dataset.nudge }); if (r) paintNudge(r.nudge); }));
 $("#nudge0").addEventListener("click", async () => { const r = await send({ type: "nudge", reset: true }); if (r) paintNudge(r.nudge); });
 
-// the preview line is the current lyric, drawn the way the settings will show it
+// the stage: the video's own frame with the current lyric placed and sized the way the page will show it
+const SIZE = [0.75, 1.4], BOTTOM = { low: 5.5, high: 17 };   // the overlay's two heights, % of the player from the bottom
+const clampSize = (v) => Math.round(Math.min(SIZE[1], Math.max(SIZE[0], v)) * 20) / 20;
+let thumbVid = "", dragging = false;
+function paintThumb(st) {
+  const img = $("#thumb"), id = st.site === "bili" ? "" : st.vid;
+  if (id === thumbVid) return;
+  thumbVid = id;
+  if (!id) { img.removeAttribute("src"); return; }
+  img.onerror = () => { if (img.src.includes("sddefault")) img.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`; else img.removeAttribute("src"); };
+  img.src = `https://i.ytimg.com/vi/${id}/sddefault.jpg`;
+}
 function paintPreview(st) {
-  const c = st.cue;
-  $("#pv").hidden = !c;
-  if (!c) return;
+  $("#stage").hidden = !st?.vid;
+  if (!st?.vid) return;
+  paintThumb(st);
+  const ly = $("#pv"), c = st.cue, w = $("#stage").clientWidth || 272;
+  if (!dragging) ly.style.setProperty("--b", `${BOTTOM[P.pos] ?? BOTTOM.low}%`);
   const o = $("#pvo");
+  // the overlay's own proportions (2.9% / 1.95% of the player width), a notch larger so a 300px popup stays readable
+  o.style.fontSize = `${Math.max(9, w * 0.029 * 1.15 * P.size).toFixed(1)}px`;
+  $("#pvt").style.fontSize = `${Math.max(8.5, w * 0.0195 * 1.15 * Math.max(0.72, P.size)).toFixed(1)}px`;
+  if (!c) { o.textContent = T("歌词会出现在这里"); $("#pvt").hidden = true; ly.classList.add("idle"); return; }
   if (c.ruby && P.kana !== "off") o.innerHTML = c.ruby.map(([b, r]) => (r ? `<ruby>${esc(b)}<rt>${esc(r)}</rt></ruby>` : esc(b))).join("");
   else o.textContent = c.text;
   o.lang = st.data?.ja ? "ja" : "";
-  o.style.fontSize = `${Math.round(17 * P.size)}px`;
-  $("#pvt").style.fontSize = `${Math.round(12 * P.size)}px`;
   $("#pvt").textContent = c.tr;
   $("#pvt").hidden = !c.tr || P.showTr === "off";
-  $("#pv").classList.toggle("idle", !c.live);
+  ly.classList.toggle("idle", !c.live);
 }
+const badge = (txt) => { $("#badge").hidden = !txt; $("#badge").textContent = txt || ""; };
+const sizeTxt = () => T("字号 {0}%", Math.round(P.size * 100));
+const posTxt = () => T(P.pos === "high" ? "抬高" : "靠下");
+function guides(on) {
+  $$("#stage .guide").forEach((g) => g.remove());
+  if (on) for (const b of Object.values(BOTTOM)) $("#stage").insertAdjacentHTML("beforeend", `<i class="guide" style="bottom:${b}%"></i>`);
+}
+// drag the block: up or down snaps to the overlay's two heights. Drag the corner: size, as the old slider did
+$("#pv").addEventListener("pointerdown", (e) => {
+  const ly = $("#pv"), stage = $("#stage").getBoundingClientRect(), corner = e.target === $("#hd");
+  const y0 = e.clientY, x0 = e.clientX, s0 = P.size, b0 = BOTTOM[P.pos] ?? BOTTOM.low;
+  ly.setPointerCapture(e.pointerId); ly.classList.add("drag"); dragging = true;
+  badge(corner ? sizeTxt() : posTxt()); if (!corner) guides(true);
+  const move = (ev) => {
+    if (corner) {
+      const v = clampSize(s0 + ((ev.clientX - x0) - (ev.clientY - y0)) / 110);
+      if (v !== P.size) { P.size = v; chrome.storage.local.set({ size: v }); if (last) paintPreview(last); badge(sizeTxt()); }
+    } else {
+      const b = Math.min(40, Math.max(2, b0 - ((ev.clientY - y0) / stage.height) * 100));
+      ly.style.setProperty("--b", `${b}%`);
+      const pos = b > (BOTTOM.low + BOTTOM.high) / 2 ? "high" : "low";
+      if (pos !== P.pos) { P.pos = pos; badge(posTxt()); }
+    }
+  };
+  const up = () => {
+    ly.removeEventListener("pointermove", move); dragging = false; ly.classList.remove("drag"); guides(false);
+    chrome.storage.local.set({ pos: P.pos }); ly.style.setProperty("--b", `${BOTTOM[P.pos]}%`);
+    setTimeout(() => { if (!dragging) badge(""); }, 900);
+  };
+  ly.addEventListener("pointermove", move);
+  ly.addEventListener("pointerup", up, { once: true });
+  ly.addEventListener("pointercancel", up, { once: true });
+});
+$("#pv").addEventListener("dblclick", () => { P.size = 1; chrome.storage.local.set({ size: 1 }); if (last) paintPreview(last); badge(sizeTxt()); setTimeout(() => badge(""), 900); });
+// keyboard: ↑ ↓ position, + − (or ← →) size
+$("#pv").addEventListener("keydown", (e) => {
+  const k = e.key;
+  if (k === "ArrowUp" || k === "ArrowDown") { P.pos = k === "ArrowUp" ? "high" : "low"; chrome.storage.local.set({ pos: P.pos }); badge(posTxt()); }
+  else if (["+", "=", "-", "_", "ArrowLeft", "ArrowRight"].includes(k)) {
+    P.size = clampSize(P.size + (k === "-" || k === "_" || k === "ArrowLeft" ? -0.05 : 0.05)); chrome.storage.local.set({ size: P.size }); badge(sizeTxt());
+  } else return;
+  e.preventDefault(); if (last) paintPreview(last); setTimeout(() => badge(""), 900);
+});
 
 async function paintServer() {
   const r = await chrome.runtime.sendMessage({ type: "health" });
@@ -112,7 +161,10 @@ function sourceLine(d, songs) {
 function paintTimeline(st, songs) {
   const dur = st.dur || Math.max(0, ...songs.map((s) => s.t1 || s.t0));
   $("#tl").hidden = !songs.length || !dur;
-  if ($("#tl").hidden) { $("#setlist").hidden = true; return; }
+  if ($("#tl").hidden) { $("#setlist").hidden = true; document.body.classList.remove("concert"); return; }
+  $("#tl").classList.toggle("solo", songs.length === 1);
+  $("#tl").style.setProperty("--at", `${Math.min(100, (st.now / dur) * 100)}%`);
+  $("#now").textContent = fmt(st.now || 0);
   const sig = JSON.stringify([dur | 0, songs.map((s) => [s.t0, s.t1, s.track])]);
   if (sig !== blocksSig) {
     blocksSig = sig;
@@ -130,6 +182,7 @@ function paintTimeline(st, songs) {
   $$("#blocks button").forEach((b, i) => {
     const s = songs[i], t1 = s.t1 || songs[i + 1]?.t0 || dur;
     b.classList.toggle("on", st.now >= s.t0 && st.now < t1);
+    b.classList.toggle("past", st.now >= t1);
   });
 }
 
@@ -137,7 +190,7 @@ let setSig = "";
 function paintSetlist(st, songs, dur) {
   const list = $("#setlist");
   list.hidden = songs.length < 6;   // a handful of songs still reads fine on the strip
-  $("#tl").classList.toggle("dense", !list.hidden);   // the list carries the titles; clipped letters on the strip go
+  document.body.classList.toggle("concert", !list.hidden);   // keeps the popup under 600px: rarely used rows fold
   if (list.hidden) return;
   const sig = JSON.stringify(songs.map((s) => [s.t0, s.track]));
   if (sig !== setSig) {
@@ -174,7 +227,8 @@ async function paintTab() {
   const d = st.data, songs = d?.songs || [];
   const artists = [...new Set(songs.map((s) => s.artist))];
   const cur = songs.findIndex((s, i) => st.now >= s.t0 && st.now < (s.t1 || songs[i + 1]?.t0 || Infinity));
-  $("#kick").textContent = songs.length ? T(songs.length === 1 ? "{0} · 1 首" : "{0} · {1} 首", artists.length === 1 ? artists[0] : T("{0} 位歌手", artists.length), songs.length) : "Encore";
+  $("#kick").textContent = songs.length ? (artists.length === 1 ? artists[0] : T("{0} 位歌手", artists.length)) : "Encore";
+  $("#nth").textContent = songs.length > 1 ? (cur >= 0 ? `${cur + 1} / ${songs.length}` : T("{0} 首", songs.length)) : "";
   $("#song").textContent = songs.length ? (cur >= 0 ? songs[cur].track : songs.length === 1 ? songs[0].track : T("歌与歌之间")) : (st.title || T("这个视频"));
   $("#song").title = st.title || "";
   const busy = d && (d.state === "queued" || d.state === "running");
@@ -241,6 +295,10 @@ $("#bgo").addEventListener("click", async () => {
 $("#go").addEventListener("click", async () => { await send({ type: "start" }); setTimeout(paintTab, 300); });
 $("#hide").addEventListener("click", async () => { await send({ type: "toggleVideo" }); setTimeout(paintTab, 300); });
 $("#redo").addEventListener("click", async () => { await send({ type: "start", force: true }); setTimeout(paintTab, 300); });
+$("#more").addEventListener("click", () => {
+  const open = !document.body.classList.contains("more-open");
+  document.body.classList.toggle("more-open", open); $("#more").setAttribute("aria-expanded", String(open));
+});
 $("#keysbtn").addEventListener("click", () => {
   const open = $("#keys").hidden;
   $("#keys").hidden = !open; $("#keysbtn").setAttribute("aria-expanded", String(open));

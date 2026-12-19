@@ -2,30 +2,27 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
 <body>
+  <header class="stub" id="stub">
+    <span class="kick"><span id="kick">Encore</span><span class="n" id="nth"></span></span>
+    <b class="song" id="song">打开一个 YouTube 或 B 站视频</b>
+    <span class="sub" id="sub"></span>
+  </header>
   <main>
-    <header class="head">
-      <span class="kick" id="kick">Encore</span>
-      <b class="song" id="song">打开一个 YouTube 或 B 站视频</b>
-      <span class="sub" id="sub"></span>
-    </header>
+    <div class="stage" id="stage" hidden>
+      <img id="thumb" alt="" referrerpolicy="no-referrer">
+      <span class="badge" id="badge" hidden></span>
+      <div class="ly" id="pv" tabindex="0" role="group" aria-label="歌词位置和字号：上下拖动换位置，拖右下角改字号">
+        <div class="o" id="pvo"></div><div class="t" id="pvt"></div>
+        <span class="hd" id="hd" aria-hidden="true"></span>
+      </div>
+    </div>
 
     <div class="tl" id="tl" hidden>
       <div class="blocks" id="blocks"></div>
       <i class="ph" id="ph"></i>
-      <div class="axis"><span>0:00</span><span id="dur"></span></div>
+      <div class="axis"><span id="now">0:00</span><span id="dur"></span></div>
     </div>
     <ol class="setlist" id="setlist" hidden></ol>
-
-    <figure class="pv" id="pv" hidden>
-      <div class="o" id="pvo"></div>
-      <div class="t" id="pvt"></div>
-    </figure>
-
-    <div class="size">
-      <span class="a1" aria-hidden="true">A</span>
-      <input type="range" id="size" min="0.75" max="1.4" step="0.05" value="1" aria-label="歌词字号">
-      <span class="a2" aria-hidden="true">A</span>
-    </div>
 
     <div class="cta" id="cta" hidden>
       <button id="go" class="primary">开始对时</button>
@@ -42,7 +39,6 @@
       <button class="tile" id="t-mode" data-cycle="mode"><b>▭</b><span>字幕</span></button>
       <button class="tile" id="t-tr" data-flip="showTr" aria-pressed="true"><b>译</b><span>翻译</span></button>
       <button class="tile" id="t-kana" data-flip="kana" aria-pressed="true"><b lang="ja">あ</b><span>假名</span></button>
-      <button class="tile" id="t-pos" data-cycle="pos"><b>↓</b><span>靠下</span></button>
       <button class="tile" id="t-nudge" aria-expanded="false"><b>±</b><span id="nudgeV">对时</span></button>
     </div>
     <div class="step" id="step" hidden>
@@ -64,7 +60,8 @@
 
     <section class="list">
       <label class="sw"><span>打开视频就对时</span><input type="checkbox" id="autoOn" role="switch"></label>
-      <label class="sw"><span class="lbl">提前对好列表下一首<small id="nextNote" hidden></small></span><input type="checkbox" id="nextUp" role="switch"></label>
+      <button class="row more" id="more" aria-expanded="false"><span>设置</span><span class="val"></span></button>
+      <label class="sw" id="nextRow"><span class="lbl">提前对好列表下一首<small id="nextNote" hidden></small></span><input type="checkbox" id="nextUp" role="switch"></label>
       <button class="row" id="trrow" aria-expanded="false" aria-controls="trp"><span>翻译</span><span class="val" id="trval"></span></button>
       <div class="trp" id="trp" hidden>
         <label class="fld"><span>服务</span>

@@ -2,6 +2,8 @@
 
 ## 0.3.1
 
+- New popup: the song sits on a ticket stub, and a frame from the video shows the lyrics where they will appear. Drag them up or down to move them, drag the corner to resize (or use the arrow and +/− keys). The timeline is a thin strip under it; whole concerts fold the rarely used settings so the popup stays within Chrome's 600 px
+- Videos that are not music (a cartoon whose title shares a song's name) are no longer transcribed when lyrics are kept on: a lyric hit has to match the artist or the length, and transcription stops after three minutes if nothing sung matches
 - Japanese songs without readings are no longer taken for Chinese in no-server mode, so their lyrics stay on the picture instead of moving to the side panel
 - Long lines: the translation now shrinks along with the original, both have a minimum size, and Japanese lines use Japanese glyphs (Hiragino)
 - Translation settings translate one line right after saving and say what is wrong (wrong key, wrong address or model, nothing answering, quota, timeout)
