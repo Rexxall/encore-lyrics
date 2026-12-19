@@ -99,9 +99,13 @@ function guides(on) {
 }
 // drag the block: up or down snaps to the overlay's two heights. Drag the corner: size, as the old slider did
 $("#pv").addEventListener("pointerdown", (e) => {
-  const ly = $("#pv"), stage = $("#stage").getBoundingClientRect(), corner = e.target === $("#hd");
+  e.preventDefault();   // no text selection or native drag taking the pointer away
+  const ly = $("#pv"), stage = $("#stage").getBoundingClientRect(), r = ly.getBoundingClientRect();
+  // the corner handle is small: anywhere within 14px of the block's bottom-right corner counts as the corner
+  const corner = e.target === $("#hd") || (r.right - e.clientX < 14 && r.bottom - e.clientY < 14);
   const y0 = e.clientY, x0 = e.clientX, s0 = P.size, b0 = BOTTOM[P.pos] ?? BOTTOM.low;
-  ly.setPointerCapture(e.pointerId); ly.classList.add("drag"); dragging = true;
+  try { ly.setPointerCapture(e.pointerId); } catch {}   // listeners sit on window too, so a refused capture still drags
+  ly.classList.add("drag"); dragging = true;
   badge(corner ? sizeTxt() : posTxt()); if (!corner) guides(true);
   const move = (ev) => {
     if (corner) {
@@ -115,13 +119,15 @@ $("#pv").addEventListener("pointerdown", (e) => {
     }
   };
   const up = () => {
-    ly.removeEventListener("pointermove", move); dragging = false; ly.classList.remove("drag"); guides(false);
+    removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+    if (!dragging) return;
+    dragging = false; ly.classList.remove("drag"); guides(false);
     chrome.storage.local.set({ pos: P.pos }); ly.style.setProperty("--b", `${BOTTOM[P.pos]}%`);
     setTimeout(() => { if (!dragging) badge(""); }, 900);
   };
-  ly.addEventListener("pointermove", move);
-  ly.addEventListener("pointerup", up, { once: true });
-  ly.addEventListener("pointercancel", up, { once: true });
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", up);
+  addEventListener("pointercancel", up);
 });
 $("#pv").addEventListener("dblclick", () => { P.size = 1; chrome.storage.local.set({ size: 1 }); if (last) paintPreview(last); badge(sizeTxt()); setTimeout(() => badge(""), 900); });
 // keyboard: ↑ ↓ position, + − (or ← →) size

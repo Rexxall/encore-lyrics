@@ -6,6 +6,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+html, body { overflow-x: hidden; }
 body { margin: 0; width: 300px; background: var(--bg); color: var(--fg);
   font: 13px/1.4 -apple-system, "PingFang SC", "Hiragino Sans", sans-serif; -webkit-font-smoothing: antialiased; }
 main { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 9px; }

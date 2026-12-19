@@ -8,9 +8,9 @@
 
 **两种用法。** 只装扩展：官方 MV 和录音室版，任何电脑的 Chrome 都行。加装本机服务：现场版、整场演唱会、翻译和假名，需要 Apple Silicon 的 Mac。
 
-https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
+https://github.com/user-attachments/assets/29f2fac5-c52b-4000-9b77-1ecfea0ddb61
 
-<sub>演示：韩语、日语（带假名）、英语、中文四段现场，各配翻译（中文那段译成英文）；最后是弹窗里的曲目表，Encore 自动切到下一首。视频出处见文末。</sub>
+<sub>演示：韩语、日语（带假名）、英语、中文四段现场，各配翻译（中文那段译成英文）；最后是弹窗：在视频缩影上拖动歌词，页面上的歌词跟着挪。视频出处见文末。</sub>
 
 ## 能做什么
 

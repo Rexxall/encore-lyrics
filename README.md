@@ -8,9 +8,9 @@ Time-synced, bilingual lyrics for **live** music on YouTube and Bilibili: full c
 
 **Two ways to use it.** Extension only: official music videos and studio uploads, in Chrome on any computer. With the local server: live videos, whole concerts, translation and furigana, on an Apple Silicon Mac.
 
-https://github.com/user-attachments/assets/72605a57-08d6-4132-a613-be5377b6972a
+https://github.com/user-attachments/assets/29f2fac5-c52b-4000-9b77-1ecfea0ddb61
 
-<sub>Demo: Korean, Japanese (with furigana), English and Chinese live videos, each with its translation (the Chinese one translated into English), then the popup's setlist as Encore moves to the next song on its own. Video credits at the end.</sub>
+<sub>Demo: Korean, Japanese (with furigana), English and Chinese live videos, each with its translation (the Chinese one translated into English), then the popup: drag the lyrics on its frame of the video and they move on the page too. Video credits at the end.</sub>
 
 ## What it does
 

@@ -36,20 +36,28 @@ const ext = path.join(tmp, "ext");
 fs.cpSync(path.resolve(import.meta.dirname, "../../extension"), ext, { recursive: true });
 const bg = path.join(ext, "background.js");
 fs.writeFileSync(bg, fs.readFileSync(bg, "utf8").replace("127.0.0.1:8796", `127.0.0.1:${process.env.ENCORE_PORT || 8796}`));
+const i18 = path.join(ext, "i18n.js");  // the README is English: the popup too, whatever this Mac's language is
+fs.writeFileSync(i18, fs.readFileSync(i18, "utf8").replace(/const zh = [^;]+;/, "const zh = false;"));
 const mf = path.join(ext, "manifest.json"), man = JSON.parse(fs.readFileSync(mf, "utf8"));
 man.web_accessible_resources = [{ resources: ["popup.html", "popup.css", "popup.js", "i18n.js"], matches: ["https://www.youtube.com/*"] }];
 fs.writeFileSync(mf, JSON.stringify(man));
 
-const ctx = await chromium.launchPersistentContext(path.join(tmp, "prof"), {
-  headless: true, channel: "chromium", viewport: null, colorScheme: "dark", locale: "en-US",
-  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--autoplay-policy=no-user-gesture-required",
-    "--mute-audio", "--lang=en-US",
-    // the screencast grabs the real window; headless still reserves 139 px of it for browser UI it never draws
-    `--window-size=${W},${H + 139}`, "--force-device-scale-factor=2"],
-});
-const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent("serviceworker"));
-const extId = new URL(sw.url()).host;
-const page = ctx.pages()[0] || (await ctx.newPage());
+// the system's Google Chrome, headless (no window), with the extension loaded over the debugging port
+const port = +(process.env.DEMO_PORT || 9391);
+execFileSync("open", ["-g", "-j", "-n", "-a", "Google Chrome", "--args", "--headless=new", `--user-data-dir=${path.join(tmp, "prof")}`,
+  `--remote-debugging-port=${port}`, "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check",
+  "--autoplay-policy=no-user-gesture-required", "--mute-audio", "--lang=en-US", `--window-size=${W},${H + 87}`, "--force-device-scale-factor=2",
+  "--force-dark-mode", "--disable-gpu", "about:blank"]);
+let browser;
+for (let i = 0; i < 60 && !browser; i++) { try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`); } catch { await new Promise((r) => setTimeout(r, 500)); } }
+if (!browser) throw new Error("Chrome did not open its debugging port");
+const { id: extId } = await (await browser.newBrowserCDPSession()).send("Extensions.loadUnpacked", { path: ext });
+const ctx = browser.contexts()[0];
+await new Promise((r) => setTimeout(r, 1500));
+const sw = ctx.serviceWorkers().find((w) => w.url().includes(extId)) || (await ctx.waitForEvent("serviceworker"));
+const page = await ctx.newPage();
+await (await ctx.newCDPSession(page)).send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 2, mobile: false });
+await (await ctx.newCDPSession(page)).send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
 const inner = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
 if (inner[0] !== W || inner[1] !== H || inner[2] !== 2) throw new Error(`page is ${inner.join("x")}, expected ${W}x${H}@2`);
 
@@ -140,7 +148,7 @@ async function record(c, k) {
     const probe = await ctx.newPage();
     await probe.goto(popUrl);
     await probe.waitForTimeout(1500);
-    popH = Math.min(H - 24, await probe.evaluate(() => document.documentElement.scrollHeight));
+    popH = Math.min(H - 24, 2 + await probe.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height)));
     await probe.close();
     await page.bringToFront();
   }
@@ -165,8 +173,18 @@ async function record(c, k) {
         box-shadow:0 12px 40px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);background:#1c1d1f;opacity:0;transform:translateY(-6px) scale(.98);
         transform-origin:top right;transition:opacity .18s ease-out,transform .22s cubic-bezier(.2,.8,.2,1)`;
       document.documentElement.append(f); f.onload = () => setTimeout(() => { f.style.opacity = 1; f.style.transform = "none"; }, 120); }, [popUrl, popH]);
+    // in the popup: drag the lyrics on the video frame up, and the page's lyrics follow
+    const box = (sel) => page.frameLocator("#demo-popup").locator(sel).boundingBox({ timeout: 10000 });
     await at(2.4);
-    await moveTo(W - 170, 92, 800);  // along the setlist timeline
+    let b = await box("#pv");
+    await moveTo(b.x + b.width / 2, b.y + b.height / 2, 800);
+    await at(3.6);
+    await page.mouse.down();
+    await moveTo(b.x + b.width / 2, b.y + b.height / 2 - 30, 1100);
+    await page.mouse.up();
+    if (process.env.DEMO_DEBUG) log("after move drag", JSON.stringify(await sw.evaluate(() => chrome.storage.local.get(["pos", "size"]))), JSON.stringify(b));
+    await at(5.2);
+    await moveTo(W * 0.36, H * 0.62, 1000);  // over to the page, where the lyrics just moved up
   }
   await at(c.len);
   const fr = frames;
@@ -197,5 +215,6 @@ fs.writeFileSync(joined, parts.map((p) => `file '${p}'`).join("\n"));
 const mp4 = path.join(outDir, "demo.mp4");
 execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", joined, "-c", "copy", "-movflags", "+faststart", mp4]);
 console.log("saved", mp4);
-await ctx.close();
+await browser.close().catch(() => {});
+try { execFileSync("pkill", ["-f", tmp]); } catch {}
 fs.rmSync(tmp, { recursive: true, force: true });
