@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The popup's timing buttons said the opposite of what they did: − now reads "lyrics too early, show them later", + "lyrics too late, show them earlier", and the readout says "0.25 s earlier" instead of a bare +0.25
+- The 60-day / 300 MB cache cleanup skipped the current transcript files, so they were never removed
+
 ## 0.4.0
 
 - New popup: the song sits on a ticket stub, and a frame from the video shows the lyrics where they will appear. Drag them up or down to move them, drag the corner to resize (or use the arrow and +/− keys). The timeline is a thin strip under it; whole concerts fold the rarely used settings so the popup stays within Chrome's 600 px
