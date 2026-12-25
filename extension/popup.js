@@ -47,9 +47,10 @@ $("#nextUp").addEventListener("change", (e) => chrome.storage.local.set({ nextUp
 
 // timing nudge: the tile opens a small stepper
 const paintNudge = (n) => {
-  const v = n || 0, txt = `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} s`;
-  $("#nudge").textContent = txt;
-  $("#nudgeV").textContent = v ? txt.replace(" s", "") : T("对时");
+  // positive = lyrics shown earlier (content.js looks up currentTime + nudge)
+  const v = n || 0, a = Math.abs(v).toFixed(2);
+  $("#nudge").textContent = v ? T(v > 0 ? "提前 {0} 秒" : "推后 {0} 秒", a) : "0.00";
+  $("#nudgeV").textContent = v ? `${v > 0 ? "+" : "−"}${a}` : T("对时");
   $("#t-nudge").classList.toggle("alt", !!v);
   $("#nudge0").hidden = !v;
 };

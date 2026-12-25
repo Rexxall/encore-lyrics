@@ -42,9 +42,9 @@
       <button class="tile" id="t-nudge" aria-expanded="false"><b>±</b><span id="nudgeV">对时</span></button>
     </div>
     <div class="step" id="step" hidden>
-      <button data-nudge="-0.25" aria-label="歌词提前 0.25 秒">−</button>
-      <output id="nudge">0.00 s</output>
-      <button data-nudge="0.25" aria-label="歌词推后 0.25 秒">+</button>
+      <button data-nudge="-0.25" aria-label="歌词太早，推后一点" title="歌词太早，推后一点">−</button>
+      <output id="nudge">0.00</output>
+      <button data-nudge="0.25" aria-label="歌词太晚，提前一点" title="歌词太晚，提前一点">+</button>
       <button id="nudge0" class="link">归零</button>
     </div>
 
@@ -97,7 +97,7 @@
     <dl class="keys" id="keys" hidden>
       <dt><kbd>Alt</kbd><kbd>L</kbd></dt><dd>开关歌词</dd>
       <dt><kbd>Alt</kbd><kbd>P</kbd> · <kbd>⇧</kbd>点票根</dt><dd>画中画</dd>
-      <dt><kbd>Alt</kbd><kbd>[</kbd><kbd>]</kbd></dt><dd>歌词提前／推后</dd>
+      <dt><kbd>Alt</kbd><kbd>[</kbd><kbd>]</kbd></dt><dd>歌词推后／提前</dd>
       <dt>画中画里 <kbd>+</kbd><kbd>−</kbd></dt><dd>字号</dd>
     </dl>
   </main>

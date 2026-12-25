@@ -114,18 +114,3 @@ def by_duration(artist: str, track: str, duration: float):
     if len(lines) < 4:
         return None
     return {"id": c["id"], "artist": c["artistName"], "track": c["trackName"], "duration": c["duration"], "lines": lines}
-
-
-def artist_catalog(artist: str, limit=20):
-    """A few of the artist's tracks, used as extra candidates for concerts."""
-    res = _get("/api/search", {"q": artist}) or []
-    seen, out = set(), []
-    for c in res:
-        if not c.get("syncedLyrics") or fuzz.partial_ratio(norm(artist), norm(c["artistName"])) < 85:
-            continue
-        k = norm(re.sub(r"\(.*?\)|-.*$", "", c["trackName"]))
-        if k in seen:
-            continue
-        seen.add(k)
-        out.append((c["artistName"], c["trackName"]))
-    return out[:limit]
