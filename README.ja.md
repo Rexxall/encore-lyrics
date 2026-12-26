@@ -1,5 +1,7 @@
 <p align="right"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>日本語</b></p>
 
+<img src="docs/cover.png" width="100%" alt="Encore のカバー：歌手が線で消された歌詞を飛び越え、次の一行に着地する。客席では観客が手を上げている。">
+
 # Encore
 
 <p><img alt="Chrome extension" src="https://img.shields.io/badge/Chrome-extension-3fd6c6?logo=googlechrome&logoColor=white"> <img alt="Live mode: Apple Silicon Mac" src="https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%83%96-Apple%20Silicon%20Mac-555?logo=apple"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-555"></p>

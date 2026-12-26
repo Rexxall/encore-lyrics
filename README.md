@@ -1,5 +1,7 @@
 <p align="right"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a></p>
 
+<img src="docs/cover.png" width="100%" alt="Encore cover: a singer leaps over a crossed-out lyric and lands on the next line, held up by the crowd. Lyrics that keep up with the live version.">
+
 # Encore
 
 <p><img alt="Chrome extension" src="https://img.shields.io/badge/Chrome-extension-3fd6c6?logo=googlechrome&logoColor=white"> <img alt="Live mode: Apple Silicon Mac" src="https://img.shields.io/badge/Live%20mode-Apple%20Silicon%20Mac-555?logo=apple"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-555"></p>

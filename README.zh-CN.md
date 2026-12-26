@@ -1,5 +1,7 @@
 <p align="right"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a></p>
 
+<img src="docs/cover.png" width="100%" alt="Encore 封面：歌手跨过一句划掉的歌词，踩到下一句上，台下是举着手的观众。">
+
 # Encore · 现场歌词
 
 <p><img alt="Chrome extension" src="https://img.shields.io/badge/Chrome-extension-3fd6c6?logo=googlechrome&logoColor=white"> <img alt="Live mode: Apple Silicon Mac" src="https://img.shields.io/badge/%E7%8E%B0%E5%9C%BA%E7%89%88-Apple%20Silicon%20Mac-555?logo=apple"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-555"></p>
